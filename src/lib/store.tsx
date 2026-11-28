@@ -1,0 +1,100 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import type { Booking, DebugEvent, Intent, Lang, Provider, ReferralPartner, ReferralSource } from './types'
+import { SEED_PARTNERS, SEED_PROVIDERS } from './data'
+
+/** Everything lives in localStorage on this device only. Swap this module for an API client later. */
+const KEY = 'kivo.v1'
+
+export interface DebugState {
+  transcript: string
+  alternatives: string[]
+  detectedLanguage: string
+  intent: Intent | null
+  corrections: string[]
+  selectedProvider: string
+  referralSource: ReferralSource | null
+  bookingStatus: string
+  events: DebugEvent[]
+}
+
+interface Persisted {
+  providers: Provider[]
+  partners: ReferralPartner[]
+  bookings: Booking[]
+  lang: Lang
+  muted: boolean
+}
+
+const emptyDebug: DebugState = {
+  transcript: '', alternatives: [], detectedLanguage: '', intent: null, corrections: [],
+  selectedProvider: '', referralSource: null, bookingStatus: '', events: [],
+}
+
+const fresh = (): Persisted => ({
+  providers: structuredClone(SEED_PROVIDERS), partners: structuredClone(SEED_PARTNERS), bookings: [], lang: 'pa-IN', muted: false,
+})
+
+function load(): Persisted {
+  try {
+    const raw = localStorage.getItem(KEY)
+    if (raw) return { ...fresh(), ...JSON.parse(raw) }
+  } catch { /* ignore corrupt data */ }
+  return fresh()
+}
+
+interface Store extends Persisted {
+  debug: DebugState
+  setLang: (l: Lang) => void
+  setMuted: (m: boolean) => void
+  addProvider: (p: Provider) => void
+  updateProvider: (id: string, patch: Partial<Provider>) => void
+  addBooking: (b: Booking) => void
+  updateBooking: (id: string, patch: Partial<Booking>) => void
+  rateProvider: (id: string, stars: number) => void
+  log: (msg: string) => void
+  setDebug: (patch: Partial<DebugState>) => void
+  resetDemo: () => void
+}
+
+const Ctx = createContext<Store | null>(null)
+
+export function StoreProvider({ children }: { children: ReactNode }) {
+  const [data, setData] = useState<Persisted>(load)
+  const [debug, setDebugState] = useState<DebugState>(emptyDebug)
+
+  useEffect(() => { localStorage.setItem(KEY, JSON.stringify(data)) }, [data])
+
+  const log = useCallback((msg: string) => {
+    const t = new Date().toLocaleTimeString()
+    setDebugState((d) => ({ ...d, events: [{ t, msg }, ...d.events].slice(0, 80) }))
+  }, [])
+  const setDebug = useCallback((patch: Partial<DebugState>) => setDebugState((d) => ({ ...d, ...patch })), [])
+
+  const api = useMemo<Store>(() => ({
+    ...data,
+    debug,
+    setLang: (lang) => setData((d) => ({ ...d, lang })),
+    setMuted: (muted) => setData((d) => ({ ...d, muted })),
+    addProvider: (p) => setData((d) => ({ ...d, providers: [...d.providers.filter((x) => x.id !== p.id), p] })),
+    updateProvider: (id, patch) => setData((d) => ({ ...d, providers: d.providers.map((p) => (p.id === id ? { ...p, ...patch } : p)) })),
+    addBooking: (b) => setData((d) => ({ ...d, bookings: [b, ...d.bookings] })),
+    updateBooking: (id, patch) => setData((d) => ({ ...d, bookings: d.bookings.map((b) => (b.id === id ? { ...b, ...patch } : b)) })),
+    rateProvider: (id, stars) => setData((d) => ({
+      ...d,
+      providers: d.providers.map((p) => p.id !== id ? p : {
+        ...p, ratingCount: p.ratingCount + 1, rating: Math.round(((p.rating * p.ratingCount + stars) / (p.ratingCount + 1)) * 10) / 10,
+      }),
+    })),
+    log,
+    setDebug,
+    resetDemo: () => { setData((d) => ({ ...fresh(), lang: d.lang, muted: d.muted })); setDebugState(emptyDebug) },
+  }), [data, debug, log, setDebug])
+
+  return <Ctx.Provider value={api}>{children}</Ctx.Provider>
+}
+
+export function useStore(): Store {
+  const s = useContext(Ctx)
+  if (!s) throw new Error('useStore outside StoreProvider')
+  return s
+}
