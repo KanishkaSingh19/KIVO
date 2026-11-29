@@ -1,6 +1,6 @@
 # Kivo – Just Say What You Need
 
-**Live demo: https://kivo-xi-liart.vercel.app/** (open in Chrome and allow the microphone for voice input; tap **Demo Mode** for the scripted flows)
+**Live demo: https://kivo-onestop.vercel.app/** (open in Chrome and allow the microphone for voice input; tap **Demo Mode** for the scripted flows)
 
 Voice-first rural service discovery prototype for six villages in Patiala district
 (Sanaur, Bahadurgarh, Dakala, Ghanaur, Devigarh, Shutrana).
