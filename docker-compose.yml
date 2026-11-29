@@ -1,0 +1,10 @@
+services:
+  kivo:
+    build: .
+    ports:
+      - "3000:3000"
+    environment:
+      # Optional. Without it the app still starts; the voice layer shows "Wispr Flow key not set"
+      # and falls back to the browser's built-in speech recognition.
+      - WISPR_API_KEY=${WISPR_API_KEY:-}
+    restart: unless-stopped

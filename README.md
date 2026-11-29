@@ -8,13 +8,22 @@ Voice-first rural service discovery prototype for six villages in Patiala distri
 **What if the technician isn't on Google?** Kivo asks trusted locals (shopkeepers, sarpanch),
 gets the technician's explicit consent, and adds them, so the next household finds them directly.
 
-## Run
+## Run with Docker (one command)
+```
+docker compose up --build
+```
+Open **http://localhost:3000**. No `.env` file or secret keys are needed: the app starts and shows its main screen.
+Without `WISPR_API_KEY`, the mic shows "Wispr Flow key not set" and falls back to the browser's speech recognition.
+To enable Wispr Flow: `WISPR_API_KEY=fl-... docker compose up --build` (see `.env.example`).
+
+## Run without Docker
 ```
 npm install
-npm run dev      # http://localhost:5173  (use Chrome for speech recognition)
-npm test         # parser + flow acceptance tests
-npm run build
+npm run dev      # dev server on http://localhost:5173
+npm test         # parser, flow and Wispr proxy tests
+npm run build && npm start   # production build on http://localhost:3000
 ```
+Requires Node 20.19+. Use Chrome for voice input (the mic needs localhost or HTTPS).
 - `#debug` in the URL (or 5 taps on the logo) opens the debug panel.
 - `?tapOnly` forces tap-only mode.
 
