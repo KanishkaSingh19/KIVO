@@ -1,7 +1,7 @@
 import { defineConfig, loadEnv, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
-import { wisprStatus, wisprTranscribe } from './server/wispr'
+import { wisprStatus, wisprTranscribe } from './server/wispr.js'
 
 /** Local dev: serve /api/transcribe exactly like the Vercel Function, key from .env.local. */
 function wisprDevApi(apiKey: string | undefined): Plugin {

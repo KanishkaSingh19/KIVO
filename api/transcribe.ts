@@ -1,4 +1,4 @@
-import { wisprStatus, wisprTranscribe } from '../server/wispr'
+import { wisprStatus, wisprTranscribe } from '../server/wispr.js'
 
 /** Vercel Function: GET → is Wispr configured?  POST → transcribe via Wispr Flow. */
 const json = (status: number, body: unknown) =>
