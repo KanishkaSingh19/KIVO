@@ -2,8 +2,9 @@ import type { Lang } from './types'
 import { contextualVocabulary } from './vocab'
 
 /* ------------------------------------------------------------------------
- * Speech-to-text. Pluggable: the app talks to the `SpeechProvider` interface
- * so a Wispr Flow (or server-side) recognizer can replace Web Speech later.
+ * Speech-to-text. Pluggable `SpeechProvider` interface:
+ *   - Wispr Flow (src/lib/wispr.ts) — primary, via our /api/transcribe server function
+ *   - Web Speech API (below) — fallback when Wispr is not configured or fails
  * --------------------------------------------------------------------- */
 
 export type SpeechErrorKind = 'no-speech' | 'no-match' | 'not-allowed' | 'unsupported' | 'network' | 'audio-capture' | 'aborted' | 'other'
@@ -71,19 +72,7 @@ export const webSpeechProvider: SpeechProvider = {
   },
 }
 
-/**
- * Wispr Flow adapter placeholder. Kivo passes `contextualVocabulary()` (villages,
- * trades, common Punjabi/Hindi/English repair words) as context. Not wired to a
- * live endpoint in this prototype — set VITE_WISPR_FLOW_ENDPOINT to enable once
- * the documented API/credentials are available.
- */
-export const wisprFlowConfig = {
-  endpoint: (import.meta.env.VITE_WISPR_FLOW_ENDPOINT as string | undefined) ?? '',
-  vocabulary: contextualVocabulary(),
-  get enabled() { return !!this.endpoint },
-}
-
-export const speechProvider: SpeechProvider = webSpeechProvider
+// Wispr Flow (primary) lives in ./wispr.ts; Web Speech above is the fallback.
 
 export async function micPermission(): Promise<'granted' | 'denied' | 'prompt' | 'unknown'> {
   try {

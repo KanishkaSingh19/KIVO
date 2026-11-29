@@ -1,12 +1,15 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Lang } from './types'
-import { micPermission, speak, speechProvider, stopSpeaking, type SpeechErrorKind, type SpeechSession } from './speech'
+import { micPermission, speak, stopSpeaking, webSpeechProvider, type SpeechErrorKind, type SpeechProvider, type SpeechSession } from './speech'
+import { wisprConfigured, wisprLastError, wisprLastMeta, wisprProvider } from './wispr'
 import { M } from './i18n'
 import { useStore } from './store'
 
 export type FinalHandler = (alternatives: string[], lang: Lang) => void
 
 interface Voice {
+  providerName: string
+  wisprStatus: 'checking' | 'active' | 'not-configured' | 'unsupported' | 'failed-fallback'
   supported: boolean
   tapOnly: boolean
   tapOnlyReason: string
@@ -31,7 +34,21 @@ const Ctx = createContext<Voice | null>(null)
 
 export function VoiceProvider({ children }: { children: ReactNode }) {
   const { lang, log, setDebug } = useStore()
-  const supported = speechProvider.isSupported()
+  const [provider, setProvider] = useState<SpeechProvider>(webSpeechProvider)
+  const [wisprStatus, setWisprStatus] = useState<Voice['wisprStatus']>('checking')
+  const providerRef = useRef(provider)
+  providerRef.current = provider
+  const supported = wisprProvider.isSupported() || webSpeechProvider.isSupported()
+
+  // Wispr Flow is the primary recognizer whenever the server has a WISPR_API_KEY.
+  useEffect(() => {
+    if (!wisprProvider.isSupported()) { setWisprStatus('unsupported'); return }
+    wisprConfigured().then((ok) => {
+      setWisprStatus(ok ? 'active' : 'not-configured')
+      if (ok) { setProvider(wisprProvider); log('Speech provider: Wispr Flow (with Kivo dictionary context)') }
+      else log('Wispr Flow not configured on server (WISPR_API_KEY) → using Web Speech fallback')
+    })
+  }, [log])
   const [denied, setDenied] = useState(false)
   const [forced, setForced] = useState(() => new URLSearchParams(location.search).has('tapOnly'))
   const [listening, setListening] = useState(false)
@@ -63,6 +80,12 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
       void say(M.tapOnly(l))
       return
     }
+    if (providerRef.current === wisprProvider && (kind === 'network' || kind === 'other')) {
+      log(`Wispr Flow error: ${wisprLastError() || kind} → falling back to Web Speech`)
+      if (webSpeechProvider.isSupported()) { setProvider(webSpeechProvider); setWisprStatus('failed-fallback') }
+      void say(M.notUnderstood(l))
+      return
+    }
     if (kind === 'network') { log('Speech network error'); void say(M.netError(l)); return }
     if (kind === 'aborted') return
     const next = ++failRef.current
@@ -86,14 +109,16 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
     const l = langRef.current
     setInterim('')
     setListening(true)
-    log(`Listening (${l})`)
+    const prov = providerRef.current
+    log(`Listening (${l}) via ${prov.name}`)
     try {
-      session.current = speechProvider.start(l, {
+      session.current = prov.start(l, {
         onInterim: (t) => setInterim(t),
         onFinal: (alts) => {
           setInterim(alts[0] ?? '')
           setDebug({ transcript: alts[0] ?? '', alternatives: alts })
-          log(`Transcript: "${alts[0]}"${alts.length > 1 ? ` (+${alts.length - 1} alternatives)` : ''}`)
+          const meta = prov === wisprProvider ? wisprLastMeta() : null
+          log(`Transcript (${prov.name}): "${alts[0]}"${alts.length > 1 ? ` (+${alts.length - 1} alternatives)` : ''}${meta ? ` · Wispr detected=${meta.detected_language || '?'} · ${meta.total_time ?? '?'} ms` : ''}`)
           if (!alts.join('').trim()) return fail('no-match')
           onFinal(alts, l)
         },
@@ -122,6 +147,7 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
   }, [log, setDebug])
 
   const v: Voice = {
+    providerName: provider.name, wisprStatus,
     supported, tapOnly, tapOnlyReason, listening, interim, failCount, notice,
     showLangSwitch: failCount >= 2,
     listen, stop, say,

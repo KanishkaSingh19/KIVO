@@ -3,7 +3,8 @@ import { useStore } from '../lib/store'
 import { useVoice } from '../lib/voice'
 import { parseAvailability, parseRequest } from '../lib/parser'
 import { searchProviders, SEED_PROVIDERS } from '../lib/data'
-import { speechProvider, wisprFlowConfig } from '../lib/speech'
+import { contextualVocabulary } from '../lib/vocab'
+import { wisprLastError, wisprLastMeta } from '../lib/wispr'
 
 /** Developer panel (open with #debug or 5 taps on the logo). */
 export default function DebugPanel({ onClose }: { onClose: () => void }) {
@@ -31,10 +32,12 @@ export default function DebugPanel({ onClose }: { onClose: () => void }) {
           </div>
         </Sec>
         <Sec title="Speech layer">
-          <Row k="recognizer" v={`${speechProvider.name} · supported=${voice.supported}`} />
+          <Row k="recognizer" v={`${voice.providerName} · supported=${voice.supported}`} />
           <Row k="tap-only" v={voice.tapOnly ? `YES (${voice.tapOnlyReason})` : 'no'} />
           <Row k="fail count" v={String(voice.failCount)} />
-          <Row k="Wispr Flow" v={wisprFlowConfig.enabled ? `endpoint set (${wisprFlowConfig.vocabulary.length} context terms)` : `not configured · ${wisprFlowConfig.vocabulary.length} context terms ready`} />
+          <Row k="Wispr Flow" v={`${voice.wisprStatus} · dictionary_context: ${contextualVocabulary().length} terms`} />
+          {wisprLastMeta().detected_language && <Row k="Wispr last" v={`detected=${wisprLastMeta().detected_language} · ${wisprLastMeta().total_time ?? '?'} ms`} />}
+          {wisprLastError() && <Row k="Wispr error" v={wisprLastError()} />}
           <label className="flex items-center gap-2 mt-1"><input type="checkbox" checked={voice.tapOnly && voice.tapOnlyReason.startsWith('Tap-only mode forced')} onChange={(e) => voice.forceTapOnly(e.target.checked)} /> Force tap-only (TEST 6)</label>
         </Sec>
         <Sec title="Latest transcript">

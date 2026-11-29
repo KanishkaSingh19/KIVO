@@ -55,6 +55,7 @@ export function MicButton({ onFinal, label, size = 'lg', simulatedInterim }: { o
       </button>
       {active ? <Waveform /> : null}
       <div className="text-center text-xl font-bold min-h-7">{active ? M.listening(lang) : label ?? M.micPrompt(lang)}</div>
+      {v.providerName === 'Wispr Flow' && <div className="text-xs font-bold text-kgreen bg-kgreen/10 rounded-full px-3 py-1">🎙 Powered by Wispr Flow</div>}
       {live && <div className="max-w-md text-center text-lg italic bg-white rounded-xl px-4 py-2 shadow-sm border border-kgreen/20">“{live}”</div>}
       {v.showLangSwitch && !active && <LangSwitch />}
     </div>
