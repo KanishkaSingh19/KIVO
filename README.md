@@ -1,64 +1,67 @@
 # Kivo – Just Say What You Need
 
-**Live demo: https://kivo-onestop.vercel.app/** (open in Chrome and allow the microphone for voice input; tap **Demo Mode** for the scripted flows)
+A voice-first way for rural households in Punjab to find a plumber, electrician, pump mechanic or vehicle mechanic,
+by speaking in Punjabi, Hindi, English or a mix of them.
 
-Voice-first rural service discovery prototype for six villages in Patiala district
-(Sanaur, Bahadurgarh, Dakala, Ghanaur, Devigarh, Shutrana).
+**Live demo:** https://kivo-onestop.vercel.app/ (use Chrome and allow the microphone)
 
-**What if the technician isn't on Google?** Kivo asks trusted locals (shopkeepers, sarpanch),
-gets the technician's explicit consent, and adds them, so the next household finds them directly.
+## The idea: what if the technician isn't on Google?
+Most village technicians have no website or online listing. When Kivo finds nobody listed nearby, it asks trusted
+locals (a shopkeeper or the sarpanch) for a recommendation. Then it asks that technician for consent, both to take the
+job and to be listed. Only with both yeses does the technician join Kivo, so the next household finds them directly.
 
-## Run with Docker (one command)
+## Features
+- **Household:** say the problem ("Saadi motor band ho gayi, Sanaur vich mechanic chahida"). Kivo reads it back and
+  shows the nearest technician with distance, arrival time and visit charge. A booking needs both the technician and
+  the household to agree. Then it shows status updates and takes a spoken rating.
+- **Community discovery:** if nobody is listed, Kivo gets a local referral and asks the technician for consent.
+- **Technician:** register by voice ("Mera naam Harpreet, plumber, Ghanaur, 15 kilometer") and set availability
+  ("Hun free haan").
+- **Referral partner:** a shopkeeper or sarpanch recommends technicians who aren't on Kivo yet.
+- **Safety:** words like "current lag gaya", "spark" or "gas" stop the flow and show a 112 emergency button.
+- **Built for low literacy:** large buttons for every voice action, a tap-only mode when the mic is unavailable,
+  spoken replies, and tolerance for misspelled village names ("Sanor" → Sanaur).
+
+Covers six villages in Patiala district: Sanaur, Bahadurgarh, Dakala, Ghanaur, Devigarh and Shutrana.
+
+## Try it
+Tap **Demo Mode** at the top of the app:
+- **Demo A:** motor problem in Sanaur → Balwinder Singh found → both confirm → booked → rating.
+- **Demo B:** wiring problem in Dakala → no electrician listed → Sharma General Store recommends Raju → Raju consents
+  → added to Kivo → booked.
+- **Demo C** (after B): the next Dakala household finds Raju directly.
+
+Add `#debug` to the URL to see each spoken sentence turn into structured intent JSON.
+
+## Run
 ```
 docker compose up --build
 ```
-Open **http://localhost:3000**. No `.env` file or secret keys are needed: the app starts and shows its main screen,
-and voice input works through the browser's speech recognition (the mic shows "Wispr Flow key not set").
+Open http://localhost:3000. No `.env` file or keys are needed.
 
-## Run without Docker
+Without Docker (Node 20.19+):
 ```
 npm install
-npm run dev      # dev server on http://localhost:5173
-npm test         # parser, flow and Wispr proxy tests
-npm run build && npm start   # production build on http://localhost:3000
+npm run dev    # http://localhost:5173
+npm test
 ```
-Requires Node 20.19+. Use Chrome for voice input (the mic needs localhost or HTTPS).
-- `#debug` in the URL (or 5 taps on the logo) opens the debug panel.
-- `?tapOnly` forces tap-only mode.
 
 ## Voice and Wispr Flow
-**What runs today:** the prototype's voice input uses the browser's built-in speech recognition (Web Speech API,
-`pa-IN` / `hi-IN` / `en-IN`). Kivo's parser then handles mixed Punjabi/Hindi/English, Gurmukhi and Devanagari text,
-and small misspellings of village and trade names.
+Voice input uses the browser's speech recognition (Punjabi, Hindi and English). Kivo's own parser understands mixed
+speech, Gurmukhi and Devanagari text, and small misspellings.
 
-**Wispr Flow API: built, not enabled.** A full Wispr Flow integration is in the code but switched off, because
-Wispr's API access needs organisation approval, which this project does not have. With no key, the app runs
-normally and the mic shows "Wispr Flow key not set". The integration:
-- records the mic in the browser, converts it to 16 kHz mono 16-bit WAV, and sends it to our server function
-  `api/transcribe.ts` (`server/wispr.ts`), so the key would never reach the browser
-- calls Wispr Flow's REST API with `language: ["pa","hi","en"]`
-- sends Kivo's vocabulary as `context.dictionary_context` (six village names in Latin, Gurmukhi and Devanagari, trade
-  words, common repair phrases; see `src/lib/vocab.ts`)
-- is covered by tests with a fake Wispr response (`src/lib/__tests__/wispr-proxy.test.ts`). It has not been run
-  against the real Wispr API.
+A Wispr Flow API integration is built but switched off, because Wispr's API needs organisation approval, which this
+project doesn't have. It would send audio through a server function (`api/transcribe.ts`) so the key stays private,
+with Kivo's village and trade words as Wispr's custom dictionary. It has been tested only against a fake Wispr
+response. Setting `WISPR_API_KEY` on the server switches it on; without it the app shows "Wispr Flow key not set"
+and works normally.
 
-If API access is approved later, set `WISPR_API_KEY` on the server (Vercel environment variable, or `.env.local`;
-never with a `VITE_` prefix) and Wispr Flow becomes the primary recognizer, with browser speech as the fallback.
-The debug panel (`#debug`) shows which recognizer is active.
+## What's simulated
+Technicians, distances, arrival times, technician replies, referral responses and booking status updates are demo
+data, labelled "Demo" in the app. Phone numbers are fictional. All data stays in the browser (localStorage).
 
-## Architecture
-| File | Role |
-|---|---|
-| `src/lib/parser.ts` | Deterministic intent parser (language, trade, fuzzy village, safety, yes/no, rating, registration, referral, availability). Returns the exact Intent JSON shape from the spec. |
-| `src/lib/vocab.ts` | Village/trade vocabulary in Latin, Gurmukhi and Devanagari; safety patterns; contextual vocabulary for speech biasing |
-| `src/lib/householdFlow.ts` | Pure state machine for the household flow; every booking/provider change is an explicit transition |
-| `src/lib/data.ts` | Demo providers, partners, distance table, ETA, search, simulated referral replies |
-| `src/lib/wispr.ts` | Wispr Flow provider: recording, voice-activity stop, 16 kHz WAV encoding, calls `/api/transcribe` |
-| `api/transcribe.ts`, `server/wispr.ts` | Vercel Function + shared proxy that holds `WISPR_API_KEY` and calls Wispr Flow |
-| `src/lib/speech.ts` | `SpeechProvider` interface, Web Speech fallback, TTS |
-| `src/lib/voice.tsx` | Mic state, error ladder (repeat → retry → language switch → tap), tap-only detection |
-| `src/lib/store.tsx` | localStorage persistence + debug state (swap for an API client later) |
-| `src/screens/*` | Household, Technician, Referral partner |
-| `src/components/*` | UI kit, debug panel |
-
-The parser (or a future LLM) only produces an Intent. It never books anything or edits provider data.
+## Tech
+React, TypeScript, Tailwind CSS and Vite. Main code:
+- `src/lib/parser.ts`: turns speech into intent
+- `src/lib/householdFlow.ts`: booking and referral flow
+- `src/screens/`: household, technician and referral partner screens
