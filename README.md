@@ -12,9 +12,8 @@ gets the technician's explicit consent, and adds them, so the next household fin
 ```
 docker compose up --build
 ```
-Open **http://localhost:3000**. No `.env` file or secret keys are needed: the app starts and shows its main screen.
-Without `WISPR_API_KEY`, the mic shows "Wispr Flow key not set" and falls back to the browser's speech recognition.
-To enable Wispr Flow: `WISPR_API_KEY=fl-... docker compose up --build` (see `.env.example`).
+Open **http://localhost:3000**. No `.env` file or secret keys are needed: the app starts and shows its main screen,
+and voice input works through the browser's speech recognition (the mic shows "Wispr Flow key not set").
 
 ## Run without Docker
 ```
@@ -27,20 +26,25 @@ Requires Node 20.19+. Use Chrome for voice input (the mic needs localhost or HTT
 - `#debug` in the URL (or 5 taps on the logo) opens the debug panel.
 - `?tapOnly` forces tap-only mode.
 
-## Voice: Wispr Flow
-Speech-to-text runs on **[Wispr Flow](https://api-docs.wisprflow.ai/)**. The browser records the mic, converts it to
-16 kHz mono 16-bit WAV, and sends it to our server function `api/transcribe.ts`. That function adds the Wispr key
-and calls Wispr Flow's REST API with:
-- `language`: `["pa","hi","en"]` (the selected language first; mixed speech is expected)
-- `context.dictionary_context`: Kivo's vocabulary (six village names in Latin, Gurmukhi and Devanagari, trade words,
-  common Punjabi/Hindi/English repair phrases); see `src/lib/vocab.ts`
+## Voice and Wispr Flow
+**What runs today:** the prototype's voice input uses the browser's built-in speech recognition (Web Speech API,
+`pa-IN` / `hi-IN` / `en-IN`). Kivo's parser then handles mixed Punjabi/Hindi/English, Gurmukhi and Devanagari text,
+and small misspellings of village and trade names.
 
-The browser's Web Speech API is used only as a fallback when Wispr isn't configured or a call fails.
-The debug panel (`#debug`) shows which recognizer is active, Wispr's detected language and response time.
+**Wispr Flow API: built, not enabled.** A full Wispr Flow integration is in the code but switched off, because
+Wispr's API access needs organisation approval, which this project does not have. With no key, the app runs
+normally and the mic shows "Wispr Flow key not set". The integration:
+- records the mic in the browser, converts it to 16 kHz mono 16-bit WAV, and sends it to our server function
+  `api/transcribe.ts` (`server/wispr.ts`), so the key would never reach the browser
+- calls Wispr Flow's REST API with `language: ["pa","hi","en"]`
+- sends Kivo's vocabulary as `context.dictionary_context` (six village names in Latin, Gurmukhi and Devanagari, trade
+  words, common repair phrases; see `src/lib/vocab.ts`)
+- is covered by tests with a fake Wispr response (`src/lib/__tests__/wispr-proxy.test.ts`). It has not been run
+  against the real Wispr API.
 
-**Setup:** set `WISPR_API_KEY` (server-side only, no `VITE_` prefix):
-- Vercel: Project → Settings → Environment Variables → `WISPR_API_KEY`, then redeploy
-- Local: copy `.env.example` to `.env.local`
+If API access is approved later, set `WISPR_API_KEY` on the server (Vercel environment variable, or `.env.local`;
+never with a `VITE_` prefix) and Wispr Flow becomes the primary recognizer, with browser speech as the fallback.
+The debug panel (`#debug`) shows which recognizer is active.
 
 ## Architecture
 | File | Role |
