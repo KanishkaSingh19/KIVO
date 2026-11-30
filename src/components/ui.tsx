@@ -39,7 +39,6 @@ export function MicButton({ onFinal, label, size = 'lg', simulatedInterim }: { o
         <div className="text-2xl">🔇👆</div>
         <div className="font-semibold">{M.tapOnly(lang)}</div>
         <div className="text-xs opacity-60">{v.tapOnlyReason}</div>
-        <WisprKeyNotice />
         {live && <div className="mt-2 text-lg italic">“{live}” <DemoTag label="Demo voice" /></div>}
       </div>
     )
@@ -57,7 +56,6 @@ export function MicButton({ onFinal, label, size = 'lg', simulatedInterim }: { o
       {active ? <Waveform /> : null}
       <div className="text-center text-xl font-bold min-h-7">{active ? M.listening(lang) : label ?? M.micPrompt(lang)}</div>
       {v.providerName === 'Wispr Flow' && <div className="text-xs font-bold text-kgreen bg-kgreen/10 rounded-full px-3 py-1">🎙 Powered by Wispr Flow</div>}
-      <WisprKeyNotice />
       {live && <div className="max-w-md text-center text-lg italic bg-white rounded-xl px-4 py-2 shadow-sm border border-kgreen/20">“{live}”</div>}
       {v.showLangSwitch && !active && <LangSwitch />}
     </div>
@@ -65,16 +63,6 @@ export function MicButton({ onFinal, label, size = 'lg', simulatedInterim }: { o
 }
 
 /** Shown when the server has no WISPR_API_KEY: the app still works with browser speech recognition. */
-export function WisprKeyNotice() {
-  const { wisprStatus } = useVoice()
-  if (wisprStatus !== 'not-configured' && wisprStatus !== 'failed-fallback') return null
-  return (
-    <div className="mt-1 text-xs font-semibold text-[#8a5a00] bg-ksaffron/15 border border-ksaffron/40 rounded-full px-3 py-1 text-center">
-      {wisprStatus === 'not-configured' ? '⚠ Wispr Flow key not set (WISPR_API_KEY) – using browser speech' : '⚠ Wispr Flow unavailable – using browser speech'}
-    </div>
-  )
-}
-
 export function LangSwitch() {
   const { lang, setLang } = useStore()
   const v = useVoice()

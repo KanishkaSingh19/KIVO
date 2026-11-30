@@ -4,7 +4,7 @@ services:
     ports:
       - "3000:3000"
     environment:
-      # Optional. Without it the app still starts; the voice layer shows "Wispr Flow key not set"
-      # and falls back to the browser's built-in speech recognition.
+      # Optional. Without it the app still starts and uses the browser's built-in speech recognition;
+      # the debug panel (#debug) shows the Wispr status as "not configured".
       - WISPR_API_KEY=${WISPR_API_KEY:-}
     restart: unless-stopped

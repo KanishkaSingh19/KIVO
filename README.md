@@ -70,8 +70,8 @@ speech, Gurmukhi and Devanagari text, and small misspellings.
 A Wispr Flow API integration is built but switched off, because Wispr's API needs organisation approval, which this
 project doesn't have. It would send audio through a server function (`api/transcribe.ts`) so the key stays private,
 with Kivo's village and trade words as Wispr's custom dictionary. It has been tested only against a fake Wispr
-response. Setting `WISPR_API_KEY` on the server switches it on; without it the app shows "Wispr Flow key not set"
-and works normally.
+response. Setting `WISPR_API_KEY` on the server switches it on; without it the app uses the browser's speech
+recognition and works normally. The Wispr status ("not configured") is shown in the debug panel (`#debug`).
 
 ## What's simulated
 Technicians, distances, arrival times, technician replies, referral responses and booking status updates are demo
