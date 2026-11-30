@@ -50,6 +50,7 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
     })
   }, [log])
   const [denied, setDenied] = useState(false)
+  const [serviceOff, setServiceOff] = useState(false)
   const [forced, setForced] = useState(() => new URLSearchParams(location.search).has('tapOnly'))
   const [listening, setListening] = useState(false)
   const [interim, setInterim] = useState('')
@@ -66,8 +67,12 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
   }, [log])
 
   // Browser speech recognition runs on a server, so with no network Kivo switches to the tap buttons.
-  const tapOnly = !supported || denied || forced || !online
-  const tapOnlyReason = !online ? 'No network – voice needs internet, buttons work offline' : !supported ? 'Speech recognition not supported in this browser' : denied ? 'Microphone permission denied' : forced ? 'Tap-only mode forced (test)' : ''
+  const tapOnly = !supported || denied || serviceOff || forced || !online
+  const tapOnlyReason = !online ? 'No network – voice needs internet, buttons work offline'
+    : !supported ? 'Speech recognition not supported in this browser – try Chrome'
+    : serviceOff ? 'Voice is off on this device: turn on Dictation (Settings › General › Keyboard on iPhone, System Settings › Keyboard on Mac), then reload'
+    : denied ? 'Microphone permission denied – allow the mic for this site and reload'
+    : forced ? 'Tap-only mode forced (test)' : ''
 
   const say = useCallback((text: string) => { setNotice(text); return speak(text, langRef.current) }, [])
 
@@ -75,6 +80,12 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
 
   const fail = useCallback((kind: SpeechErrorKind | 'not-understood') => {
     const l = langRef.current
+    if (kind === 'service-off') {
+      setServiceOff(true)
+      log('Speech service not allowed (Dictation off?) → tap-only mode')
+      void say(M.tapOnly(l))
+      return
+    }
     if (kind === 'not-allowed' || kind === 'audio-capture' || kind === 'unsupported') {
       setDenied(true)
       log(`Speech error "${kind}" → tap-only mode`)

@@ -7,7 +7,20 @@ import { contextualVocabulary } from './vocab'
  *   - Web Speech API (below) — fallback when Wispr is not configured or fails
  * --------------------------------------------------------------------- */
 
-export type SpeechErrorKind = 'no-speech' | 'no-match' | 'not-allowed' | 'unsupported' | 'network' | 'audio-capture' | 'aborted' | 'other'
+export type SpeechErrorKind = 'no-speech' | 'no-match' | 'not-allowed' | 'service-off' | 'unsupported' | 'network' | 'audio-capture' | 'aborted' | 'other'
+
+/**
+ * Safari and every iPhone browser use Apple's recognizer (WebKit). It understands Hindi but not
+ * Punjabi, so Punjabi requests are heard with the Hindi recognizer there; Kivo's parser reads
+ * Devanagari and romanized Punjabi/Hindi alike.
+ */
+export const isAppleWebKit = typeof navigator !== 'undefined' &&
+  ((/AppleWebKit/.test(navigator.userAgent) && !/Chrome|Chromium|Edg|Android/.test(navigator.userAgent)) || /CriOS|FxiOS|EdgiOS/.test(navigator.userAgent))
+
+/** Languages the device's recognizer refused at runtime; we fall back to Hindi for those. */
+const refusedLangs = new Set<string>()
+export const recognitionLang = (lang: Lang): string =>
+  lang === 'pa-IN' && (isAppleWebKit || refusedLangs.has('pa-IN')) ? 'hi-IN' : lang
 
 export interface RecognizeHandlers {
   onInterim: (text: string) => void
@@ -32,7 +45,8 @@ export const webSpeechProvider: SpeechProvider = {
   isSupported: () => !!SR,
   start(lang, h) {
     const rec = new SR()
-    rec.lang = lang
+    const recLang = recognitionLang(lang)
+    rec.lang = recLang
     rec.interimResults = true
     rec.continuous = false
     rec.maxAlternatives = 3
@@ -59,9 +73,11 @@ export const webSpeechProvider: SpeechProvider = {
     }
     rec.onerror = (e: any) => {
       const map: Record<string, SpeechErrorKind> = {
-        'no-speech': 'no-speech', 'not-allowed': 'not-allowed', 'service-not-allowed': 'not-allowed',
+        'no-speech': 'no-speech', 'not-allowed': 'not-allowed', 'service-not-allowed': 'service-off',
         network: 'network', 'audio-capture': 'audio-capture', aborted: 'aborted', 'language-not-supported': 'other',
       }
+      // This device can't recognise the language (e.g. Punjabi): use Hindi from the next try on.
+      if (e.error === 'language-not-supported') refusedLangs.add(recLang)
       gotFinal = true // suppress the no-match on end
       h.onError(map[e.error] ?? 'other')
     }
@@ -141,6 +157,16 @@ function pickVoice(text: string, lang: Lang): { voice?: SpeechSynthesisVoice; te
   }
   const en = findVoice('en-IN') ?? findVoice('en-GB') ?? findVoice('en-US') ?? findVoice('en')
   return { voice: en, text, lang: en?.lang ?? 'en-IN' }
+}
+
+// iPhone Safari only lets a page speak after a user tap. Speak a silent utterance on the first tap
+// so Kivo's later replies (which start from timers, not taps) are allowed to play.
+if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+  const unlock = () => {
+    try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; window.speechSynthesis.speak(u); window.speechSynthesis.resume() } catch { /* ignore */ }
+    window.removeEventListener('pointerdown', unlock); window.removeEventListener('touchend', unlock); window.removeEventListener('keydown', unlock)
+  }
+  window.addEventListener('pointerdown', unlock); window.addEventListener('touchend', unlock); window.addEventListener('keydown', unlock)
 }
 
 // Chrome loads voices late; ask once early so the first sentence already gets the right voice.
