@@ -46,6 +46,12 @@ function load(): Persisted {
 
 interface Store extends Persisted {
   debug: DebugState
+  /** False when the phone has no network, or when "simulate no network" is on (for demos). */
+  online: boolean
+  simOffline: boolean
+  setSimOffline: (on: boolean) => void
+  /** How many saved requests were sent when the network came back (for the "back online" notice). */
+  lastFlush: { count: number; at: number } | null
   setLang: (l: Lang) => void
   setMuted: (m: boolean) => void
   addProvider: (p: Provider) => void
@@ -66,6 +72,28 @@ const Ctx = createContext<Store | null>(null)
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [data, setData] = useState<Persisted>(load)
   const [debug, setDebugState] = useState<DebugState>(emptyDebug)
+  const [netOnline, setNetOnline] = useState(() => navigator.onLine)
+  const [simOffline, setSimOffline] = useState(() => new URLSearchParams(location.search).has('offline'))
+  const [lastFlush, setLastFlush] = useState<{ count: number; at: number } | null>(null)
+  const online = netOnline && !simOffline
+
+  useEffect(() => {
+    const up = () => setNetOnline(true), down = () => setNetOnline(false)
+    window.addEventListener('online', up)
+    window.addEventListener('offline', down)
+    return () => { window.removeEventListener('online', up); window.removeEventListener('offline', down) }
+  }, [])
+
+  // Network back: send everything this phone saved while offline.
+  useEffect(() => {
+    if (!online) return
+    setData((d) => {
+      const n = d.requests.filter((r) => r.queued).length
+      if (!n) return d
+      setLastFlush({ count: n, at: Date.now() })
+      return { ...d, requests: d.requests.map((r) => (r.queued ? { ...r, queued: false } : r)) }
+    })
+  }, [online])
 
   useEffect(() => { try { localStorage.setItem(KEY, JSON.stringify(data)) } catch { /* storage full or blocked */ } }, [data])
 
@@ -86,6 +114,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const api = useMemo<Store>(() => ({
     ...data,
     debug,
+    online,
+    simOffline,
+    setSimOffline,
+    lastFlush,
     setLang: (lang) => setData((d) => ({ ...d, lang })),
     setMuted: (muted) => setData((d) => ({ ...d, muted })),
     addProvider: (p) => setData((d) => ({ ...d, providers: [...d.providers.filter((x) => x.id !== p.id), p] })),
@@ -102,7 +134,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       if (after.issue && !before.issue) providers = providers.map((p) => (p.id === after.providerId ? bump(p, after.issue === 'no-show' ? 'noShows' : 'complaints') : p))
       return { ...d, providers, bookings: d.bookings.map((b) => (b.id === id ? after : b)) }
     }),
-    addRequest: (r) => setData((d) => ({ ...d, requests: [r, ...d.requests.filter((x) => x.id !== r.id)].slice(0, 50) })),
+    addRequest: (r) => setData((d) => ({ ...d, requests: [{ ...r, queued: !online }, ...d.requests.filter((x) => x.id !== r.id)].slice(0, 50) })),
     putRequest: (r) => setData((d) => ({ ...d, requests: d.requests.map((x) => (x.id === r.id ? r : x)) })),
     rateProvider: (id, stars) => setData((d) => ({
       ...d,
@@ -113,7 +145,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     log,
     setDebug,
     resetDemo: () => { setData((d) => ({ ...fresh(), lang: d.lang, muted: d.muted })); setDebugState(emptyDebug) },
-  }), [data, debug, log, setDebug])
+  }), [data, debug, log, setDebug, online, simOffline, lastFlush])
 
   return <Ctx.Provider value={api}>{children}</Ctx.Provider>
 }

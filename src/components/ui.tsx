@@ -149,7 +149,7 @@ export function VerificationBadge({ v }: { v: Verification }) {
   return <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-sm font-bold ${s[1]}`}>{s[0]} {v}</span>
 }
 
-export function ProviderCard({ m, lang, onBook, onAnother }: { m: Match; lang: Lang; onBook: () => void; onAnother: () => void }) {
+export function ProviderCard({ m, lang, offline, onBook, onAnother }: { m: Match; lang: Lang; offline?: boolean; onBook: () => void; onAnother: () => void }) {
   const p = m.provider
   return (
     <div className="w-full bg-white rounded-3xl shadow-md border-2 border-kgreen/30 overflow-hidden">
@@ -174,6 +174,15 @@ export function ProviderCard({ m, lang, onBook, onAnother }: { m: Match; lang: L
       {p.referralSource && (
         <div className="px-5 py-2 text-sm bg-ksaffron/10 border-t border-ksaffron/30">
           🤝 Referred by <b>{p.referralSource.partnerName}</b>, {p.referralSource.partnerVillage}{p.landmark ? ` · ${p.landmark}` : ''}
+        </div>
+      )}
+      {offline && (
+        <div className="px-5 py-3 bg-[#fff4d6] border-t border-ksaffron/40 space-y-1">
+          <div className="font-bold">📵 No network? A phone call still works:</div>
+          {p.phone.includes('(Demo)')
+            ? <div className="text-xl font-extrabold">📞 {p.phone.replace(' (Demo)', '')} <DemoTag label="Not a real number" /></div>
+            : <a href={`tel:${p.phone.replace(/[^\d+]/g, '')}`} className="block text-center rounded-2xl bg-kgreen text-white text-xl font-extrabold py-3">📞 Call {p.name}</a>}
+          <div className="text-xs opacity-70">Shown because {p.name} agreed to share their number on Kivo.</div>
         </div>
       )}
       {!m.withinFirstRadius && <div className="px-5 py-2 text-sm bg-[#fff4d6]">10 km vich koi nahi mileya – eh door ton aa sakde ne.</div>}

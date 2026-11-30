@@ -1,0 +1,15 @@
+{
+  "name": "Kivo – Just Say What You Need",
+  "short_name": "Kivo",
+  "description": "Find a local plumber, electrician or mechanic by speaking. Works with patchy or no network.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#FFFDF7",
+  "theme_color": "#1B7F3B",
+  "lang": "pa",
+  "icons": [
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "maskable" }
+  ]
+}

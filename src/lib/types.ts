@@ -80,6 +80,8 @@ export interface JobRequest {
   distanceKm: number
   createdAt: string
   status: 'pending' | 'accepted' | 'declined' | 'cancelled'
+  /** Made with no network: saved on the phone and sent when the connection returns. */
+  queued?: boolean
 }
 
 export interface ReferralRequest {
@@ -97,6 +99,8 @@ export interface ReferralRequest {
   jobConsent?: boolean
   shareConsent?: boolean
   providerId?: string
+  /** Made with no network: saved on the phone and sent when the connection returns. */
+  queued?: boolean
 }
 
 export type KivoRequest = JobRequest | ReferralRequest

@@ -33,7 +33,7 @@ interface Voice {
 const Ctx = createContext<Voice | null>(null)
 
 export function VoiceProvider({ children }: { children: ReactNode }) {
-  const { lang, log, setDebug } = useStore()
+  const { lang, log, setDebug, online } = useStore()
   const [provider, setProvider] = useState<SpeechProvider>(webSpeechProvider)
   const [wisprStatus, setWisprStatus] = useState<Voice['wisprStatus']>('checking')
   const providerRef = useRef(provider)
@@ -65,8 +65,9 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
     micPermission().then((s) => { if (s === 'denied') { setDenied(true); log('Mic permission denied → tap-only mode') } })
   }, [log])
 
-  const tapOnly = !supported || denied || forced
-  const tapOnlyReason = !supported ? 'Speech recognition not supported in this browser' : denied ? 'Microphone permission denied' : forced ? 'Tap-only mode forced (test)' : ''
+  // Browser speech recognition runs on a server, so with no network Kivo switches to the tap buttons.
+  const tapOnly = !supported || denied || forced || !online
+  const tapOnlyReason = !online ? 'No network – voice needs internet, buttons work offline' : !supported ? 'Speech recognition not supported in this browser' : denied ? 'Microphone permission denied' : forced ? 'Tap-only mode forced (test)' : ''
 
   const say = useCallback((text: string) => { setNotice(text); return speak(text, langRef.current) }, [])
 

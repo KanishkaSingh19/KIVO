@@ -242,6 +242,17 @@ export default function Household({ demo, onDemoEnd, onNeedsUser }: { demo: Demo
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [s.step, s.community.phase, myRefReq?.status, myRefReq?.jobConsent, myRefReq?.shareConsent])
 
+  // Offline: tell the household the request is saved; when the network returns, tell them it was sent.
+  const waitingReq = s.step === 'requesting' ? myJobReq : s.step === 'community' ? myRefReq : undefined
+  const queued = !!waitingReq?.queued
+  const wasQueued = useRef(false)
+  useEffect(() => {
+    if (queued && !wasQueued.current) { log('No network → request saved on this phone (queued)'); void say(M.savedOffline(L)) }
+    if (!queued && wasQueued.current && waitingReq) { log('Network back → saved request sent'); void say(M.sentNow(L)) }
+    wasQueued.current = queued
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [queued])
+
   /** Answer the job request as the technician (demo phone on this screen, or Demo Mode). */
   function answerJob(accept: boolean) {
     const r = storeRef.current.requests.find((x): x is JobRequest => isJob(x) && x.id === jobReq.current?.id)
@@ -563,17 +574,19 @@ export default function Household({ demo, onDemoEnd, onNeedsUser }: { demo: Demo
 
       {s.step === 'results' && s.matches[s.matchIdx] && (
         <>
-          <ProviderCard m={s.matches[s.matchIdx]} lang={L} onBook={() => dispatch({ type: 'BOOK' })} onAnother={() => dispatch({ type: 'FIND_ANOTHER' })} />
+          <ProviderCard m={s.matches[s.matchIdx]} lang={L} offline={!store.online} onBook={() => dispatch({ type: 'BOOK' })} onAnother={() => dispatch({ type: 'FIND_ANOTHER' })} />
           <div className="text-sm opacity-60">{s.matchIdx + 1} / {s.matches.length} · <DemoTag label="Demo data" /></div>
           {mic()}
         </>
       )}
 
-      {s.step === 'community' && (
+      {s.step === 'community' && !queued && (
         <CommunityView s={s} lang={L} request={myRefReq} onTechAnswer={techAnswer} onSimulate={simulatePartnerReply} onRetry={() => { cancelOpenRequests(); dispatch({ type: 'COMMUNITY_RETRY' }) }} onStartOver={startOver} mic={mic} />
       )}
 
-      {s.step === 'requesting' && provider && (
+      {queued && <SavedOffline lang={L} />}
+
+      {s.step === 'requesting' && provider && !queued && (
         <>
           <Spinner label={M.waitingFor(L, provider.name)} />
           <PhoneSim title={`${provider.name}'s phone`}>
@@ -630,6 +643,16 @@ export default function Household({ demo, onDemoEnd, onNeedsUser }: { demo: Demo
       {s.step !== 'home' && !['booked', 'thanks', 'noBooking'].includes(s.step) && (
         <button className="text-base underline opacity-60 py-2" onClick={startOver}>✖ {M.startOver(L)}</button>
       )}
+    </div>
+  )
+}
+
+function SavedOffline({ lang }: { lang: Lang }) {
+  return (
+    <div className="w-full rounded-3xl bg-[#fff4d6] border-2 border-ksaffron p-5 space-y-2 text-center" role="status">
+      <div className="text-4xl">📵 💾</div>
+      <div className="text-2xl font-extrabold">{lang === 'en-IN' ? 'Saved on this phone' : lang === 'hi-IN' ? 'Phone par save hai' : 'Phone te save hai'}</div>
+      <div className="text-base">📶 Waiting for network… It sends by itself, even if you close the app.</div>
     </div>
   )
 }

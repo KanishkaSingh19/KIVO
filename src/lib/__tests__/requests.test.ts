@@ -53,3 +53,19 @@ describe('shared requests – community discovery across tabs', () => {
     expect(answerConsent(closed, true, sharma).request).toBe(closed)
   })
 })
+
+describe('offline queue', () => {
+  it('a request saved offline is hidden from partners and technicians until it is sent', async () => {
+    const { pendingJobs, queuedRequests } = await import('../requests')
+    const queuedRef = { ...open, queued: true }
+    const job = { id: 'jr-1', kind: 'job' as const, providerId: 'p-balwinder', trade: 'pump_mechanic' as const, village: 'Sanaur' as const,
+      problemSummary: 'motor', distanceKm: 3, createdAt: open.createdAt, status: 'pending' as const, queued: true }
+    expect(openReferrals([queuedRef])).toHaveLength(0)
+    expect(pendingJobs([job])).toHaveLength(0)
+    expect(queuedRequests([queuedRef, job])).toHaveLength(2)
+    // network back → queued flag cleared → visible
+    expect(openReferrals([{ ...queuedRef, queued: false }])).toHaveLength(1)
+    expect(pendingJobs([{ ...job, queued: false }])).toHaveLength(1)
+    expect(queuedRequests([{ ...job, queued: false }])).toHaveLength(0)
+  })
+})

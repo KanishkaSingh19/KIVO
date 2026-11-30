@@ -8,7 +8,7 @@ import Technician from './screens/Technician'
 import Referral from './screens/Referral'
 import DebugPanel from './components/DebugPanel'
 import { DemoTag } from './components/ui'
-import { consentCalls, openReferrals, pendingJobs } from './lib/requests'
+import { consentCalls, openReferrals, pendingJobs, queuedRequests } from './lib/requests'
 
 type Mode = 'household' | 'technician' | 'referral'
 
@@ -78,6 +78,13 @@ export default function App() {
             <button className="ml-3 underline" onClick={() => setDemo(null)}>Stop</button>
           </div>
         )}
+        {!store.online && (
+          <div className="bg-[#3b3b3b] text-white text-center text-sm font-bold py-1.5 px-3" role="status">
+            📵 No network · Buttons still work · {queuedRequests(store.requests).length > 0 ? `${queuedRequests(store.requests).length} request saved, sends when network returns` : 'Requests are saved and sent later'}
+            {store.simOffline && <button className="ml-2 underline" onClick={() => store.setSimOffline(false)}>Reconnect</button>}
+          </div>
+        )}
+        <BackOnline />
       </header>
 
       <main className="flex-1 w-full max-w-xl mx-auto px-4 py-5">
@@ -118,6 +125,9 @@ export default function App() {
             <DemoBtn tag="B" title="Dakala electrical – nobody listed" desc={`“${DEMO_UTTERANCES.B}” → Sharma General Store → Raju consents → added → booked`} onClick={() => runDemo('B')} />
             <DemoBtn tag="C" title="Next Dakala household (after B)" desc="Raju is now found directly – no word-of-mouth needed." onClick={() => runDemo('C')} />
             <div className="grid grid-cols-2 gap-2 pt-2">
+              <button className="col-span-2 rounded-xl bg-white border-2 border-kink/15 py-2 font-semibold" onClick={() => { store.setSimOffline(!store.simOffline); setDemoOpen(false) }}>
+                {store.simOffline ? '📶 Turn network back on' : '📵 Simulate no network'}
+              </button>
               <button className="rounded-xl bg-white border-2 border-kink/15 py-2 font-semibold" onClick={() => { store.resetDemo(); setDemo(null); setDemoOpen(false) }}>♻ Reset demo data</button>
               <button className="rounded-xl bg-white border-2 border-kink/15 py-2 font-semibold" onClick={() => { setDebugOpen(true); setDemoOpen(false) }}>🛠 Debug panel</button>
             </div>
@@ -128,6 +138,20 @@ export default function App() {
       {debugOpen && <DebugPanel onClose={() => { setDebugOpen(false); if (location.hash === '#debug') history.replaceState(null, '', location.pathname + location.search) }} />}
     </div>
   )
+}
+
+/** Brief green notice when saved requests were sent after the network came back. */
+function BackOnline() {
+  const { lastFlush } = useStore()
+  const [shown, setShown] = useState(0)
+  useEffect(() => {
+    if (!lastFlush) return
+    setShown(lastFlush.count)
+    const t = setTimeout(() => setShown(0), 5000)
+    return () => clearTimeout(t)
+  }, [lastFlush])
+  if (!shown) return null
+  return <div className="bg-kgreen-dark text-white text-center text-sm font-bold py-1.5" role="status">📶 Back online · {shown} saved request{shown > 1 ? 's' : ''} sent</div>
 }
 
 function DemoBtn({ tag, title, desc, onClick }: { tag: string; title: string; desc: string; onClick: () => void }) {

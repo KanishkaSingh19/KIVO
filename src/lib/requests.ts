@@ -10,13 +10,16 @@ export const isJob = (r: KivoRequest): r is JobRequest => r.kind === 'job'
 export const isReferral = (r: KivoRequest): r is ReferralRequest => r.kind === 'referral'
 
 /** Referral requests waiting for a shopkeeper / sarpanch. */
-export const openReferrals = (rs: KivoRequest[]) => rs.filter(isReferral).filter((r) => r.status === 'open')
+export const openReferrals = (rs: KivoRequest[]) => rs.filter(isReferral).filter((r) => r.status === 'open' && !r.queued)
 
 /** Referral requests where Kivo is calling the recommended technician for consent. */
 export const consentCalls = (rs: KivoRequest[]) => rs.filter(isReferral).filter((r) => r.status === 'recommended')
 
 /** Job requests waiting for a registered technician to accept. */
-export const pendingJobs = (rs: KivoRequest[]) => rs.filter(isJob).filter((r) => r.status === 'pending')
+export const pendingJobs = (rs: KivoRequest[]) => rs.filter(isJob).filter((r) => r.status === 'pending' && !r.queued)
+
+/** Requests saved on this phone while offline, waiting for the network. */
+export const queuedRequests = (rs: KivoRequest[]) => rs.filter((r) => r.queued && (r.status === 'pending' || r.status === 'open'))
 
 /** A partner's recommendation. The technician is NOT added yet; consent comes next. */
 export function recommend(r: ReferralRequest, partner: ReferralPartner, name: string, landmark: string, quote: string): ReferralRequest {

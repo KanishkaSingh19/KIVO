@@ -40,6 +40,14 @@ Tap **Demo Mode** at the top of the app:
 For a registered technician, ask for a **Motor / Pump** in **Sanaur** and accept the job as Balwinder on the Mistri tab.
 The tabs share data through the browser's storage, so they must be in the same browser.
 
+**Works with patchy or no network:** villages often lose signal, so Kivo keeps working offline.
+- After the first visit the app is saved on the phone and opens with no network (it can also be installed to the home screen).
+- With no network, voice switches to the tap buttons (browser speech recognition needs internet).
+- A request made offline is saved on the phone and sent by itself when the network returns.
+- The technician card shows their number so the household can still phone them (only for technicians who agreed to share it).
+
+To try it: **Demo Mode → 📵 Simulate no network**, make a request, then tap **Reconnect** in the grey bar.
+
 Add `#debug` to the URL to see each spoken sentence turn into structured intent JSON.
 
 ## Run
