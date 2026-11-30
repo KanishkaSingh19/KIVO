@@ -1,12 +1,13 @@
 import { useCallback, useRef, useState, type ReactNode } from 'react'
-import type { JobRequest, Lang, Provider, ReferralRequest, Trade, Village } from '../lib/types'
+import type { Booking, JobRequest, Lang, Provider, ReferralRequest, Trade, Village } from '../lib/types'
+import { BOOKING_STATUSES } from '../lib/types'
 import { TRADES, VILLAGES } from '../lib/types'
 import { nextDemoPhone, uid } from '../lib/data'
 import { M, TRADE_ICON, TRADE_NAME } from '../lib/i18n'
 import { parseAvailability, parseRegistration, parseYesNo, type Registration } from '../lib/parser'
 import { useStore } from '../lib/store'
 import { useVoice } from '../lib/voice'
-import { BigButton, KivoSays, MicButton, PhoneSim, UserSaid, VerificationBadge, YesNo } from '../components/ui'
+import { BigButton, KivoSays, MicButton, PhoneSim, TrustLine, UserSaid, VerificationBadge, YesNo } from '../components/ui'
 import { answerConsent, consentCalls, pendingJobs } from '../lib/requests'
 
 type Draft = { name: string; trade: Trade | ''; village: Village | ''; radius: number | null }
@@ -99,6 +100,33 @@ export default function Technician() {
 
   const myJobs = store.bookings.filter((b) => b.providerId === meId)
 
+  /** Move a job along: Booked → On the way → Arrived → Done. The household's screen follows live. */
+  function advanceJob(b: Booking) {
+    const next = BOOKING_STATUSES[BOOKING_STATUSES.indexOf(b.status) + 1]
+    if (!next) return
+    store.updateBooking(b.id, { status: next })
+    store.log(`${me?.name} set job ${b.id} → ${next} (Mistri tab)`)
+    void say(M.jobStatusSet(L, next))
+  }
+  const NEXT_LABEL: Record<string, string> = { Booked: '🛵 Main chal pya / On my way', 'On the way': '🏠 Pahunch gaya / Arrived', Arrived: '✅ Kamm ho gaya / Done' }
+
+  /* ------------------------------------------------- phone verification */
+  const [otp, setOtp] = useState<{ code: string; typed: string } | null>(null)
+  function startVerify() {
+    const code = String(1000 + Math.floor(Math.random() * 9000))
+    setOtp({ code, typed: '' })
+    store.log(`Verification code sent to ${me?.phone} (Demo: ${code})`)
+    void say(M.otpSent(L))
+  }
+  function finishVerify() {
+    if (!me || !otp) return
+    if (otp.typed.trim() !== otp.code) { void say(M.otpWrong(L)); return }
+    store.updateProvider(me.id, { verification: 'Phone-verified', verifiedAt: new Date().toISOString() })
+    store.log(`${me.name} is now Phone-verified`)
+    setOtp(null)
+    void say(M.otpOk(L))
+  }
+
   /* ---------------------------------------------- incoming (from households) */
 
   const calls = consentCalls(store.requests)
@@ -107,6 +135,7 @@ export default function Technician() {
 
   function answerJobRequest(r: JobRequest, accept: boolean) {
     store.putRequest({ ...r, status: accept ? 'accepted' : 'declined' })
+    if (accept) { setMeId(r.providerId); setTab('profile') } // show this technician's profile and jobs
     store.log(`${providerName(r.providerId)} ${accept ? 'ACCEPTED' : 'DECLINED'} the ${r.village} job (Mistri tab)`)
     void say(accept ? `Theek hai. ${r.village} de ghar nu dass ditta.` : 'Koi gal nahi. Asi hor mistri labh lavange.')
   }
@@ -117,6 +146,7 @@ export default function Technician() {
     if (res.provider) {
       store.addProvider(res.provider)
       store.log(`Provider CREATED: ${res.provider.name} · Community-referred via ${partner?.name} (consent on Mistri tab)`)
+      setMeId(res.provider.id); setTab('profile')
     }
     store.putRequest(res.request)
     store.log(`${r.candidateName} answered ${yes ? 'YES' : 'NO'} to ${r.jobConsent === undefined ? 'taking the job' : 'number sharing'} (Mistri tab)`)
@@ -223,6 +253,18 @@ export default function Technician() {
               <div className="text-lg">{TRADE_NAME[me.trade]} · {me.village} · {me.serviceRadiusKm} km</div>
               <VerificationBadge v={me.verification} />
               {me.referralSource && <div className="text-sm">🤝 via {me.referralSource.partnerName} · consent {new Date(me.consentAt ?? '').toLocaleString()}</div>}
+              <div className="-mx-5"><TrustLine p={me} /></div>
+              {me.verification !== 'Phone-verified' && !otp && (
+                <BigButton tone="white" className="w-full text-base" onClick={startVerify}>📞 Verify my phone</BigButton>
+              )}
+              {otp && (
+                <div className="rounded-2xl bg-kcream p-3 space-y-2">
+                  <div className="text-sm">Code sent to {me.phone}. <span className="opacity-70">(Demo code: <b>{otp.code}</b>)</span></div>
+                  <input inputMode="numeric" maxLength={4} value={otp.typed} onChange={(e) => setOtp({ ...otp, typed: e.target.value.replace(/\D/g, '') })}
+                    className="w-full text-2xl tracking-[0.5em] text-center border-2 border-kink/15 rounded-xl px-3 py-2" placeholder="••••" aria-label="Verification code" />
+                  <BigButton className="w-full" disabled={otp.typed.length !== 4} onClick={finishVerify}>Confirm</BigButton>
+                </div>
+              )}
               <div className={`mt-3 text-center text-3xl font-extrabold rounded-2xl py-4 ${me.availability === 'Available' ? 'bg-kgreen text-white' : 'bg-[#e9e6dc]'}`}>
                 {me.availability === 'Available' ? '🟢 Available' : '⏸ Busy'}
               </div>
@@ -237,8 +279,13 @@ export default function Technician() {
             <div className="space-y-2">
               <div className="font-bold">Mere kamm / My jobs</div>
               {myJobs.map((b) => (
-                <div key={b.id} className="bg-white rounded-xl px-4 py-2 border border-kink/10 flex justify-between">
-                  <span>📍 {b.village} · {b.problemSummary}</span><b>{b.status}{b.rating ? ` · ⭐${b.rating}` : ''}</b>
+                <div key={b.id} className={`bg-white rounded-xl px-4 py-3 border ${b.status !== 'Done' ? 'border-kgreen border-2' : 'border-kink/10'} space-y-2`}>
+                  <div className="flex justify-between gap-2">
+                    <span>📍 {b.village} · {b.problemSummary}</span>
+                    <b className="shrink-0">{b.status}{b.rating ? ` · ⭐${b.rating}` : ''}{b.issue ? ' · ⚠' : ''}</b>
+                  </div>
+                  {b.status !== 'Done' && b.issue !== 'no-show' && <BigButton className="w-full text-base" onClick={() => advanceJob(b)}>{NEXT_LABEL[b.status]}</BigButton>}
+                  {b.issue === 'no-show' && <div className="text-sm text-[#C62828] font-semibold">Household reported you did not come.</div>}
                 </div>
               ))}
             </div>

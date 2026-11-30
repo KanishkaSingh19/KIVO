@@ -1,5 +1,5 @@
 import { useEffect, type ReactNode } from 'react'
-import type { Lang, Verification } from '../lib/types'
+import type { Lang, Provider, Verification } from '../lib/types'
 import type { Match } from '../lib/data'
 import { M, TRADE_ICON, TRADE_NAME } from '../lib/i18n'
 import { useVoice, type FinalHandler } from '../lib/voice'
@@ -170,6 +170,7 @@ export function ProviderCard({ m, lang, onBook, onAnother }: { m: Match; lang: L
         <span>{p.ratingCount ? `⭐ ${p.rating.toFixed(1)} (${p.ratingCount})` : "🆕 New on Kivo"}</span>
         <span className="text-kgreen font-semibold">● {p.availability}</span>
       </div>
+      <TrustLine p={p} />
       {p.referralSource && (
         <div className="px-5 py-2 text-sm bg-ksaffron/10 border-t border-ksaffron/30">
           🤝 Referred by <b>{p.referralSource.partnerName}</b>, {p.referralSource.partnerVillage}{p.landmark ? ` · ${p.landmark}` : ''}
@@ -180,6 +181,19 @@ export function ProviderCard({ m, lang, onBook, onAnother }: { m: Match; lang: L
         <BigButton onClick={onBook}>✅ {M.book(lang)}</BigButton>
         <BigButton onClick={onAnother} tone="white">🔄 {M.findAnother(lang)}</BigButton>
       </div>
+    </div>
+  )
+}
+
+/** Track record from Kivo bookings. A referral or self-registration alone is never shown as proof of quality. */
+export function TrustLine({ p }: { p: Provider }) {
+  const done = p.jobsDone ?? 0, ns = p.noShows ?? 0, cp = p.complaints ?? 0
+  return (
+    <div className="px-5 py-2 text-sm flex flex-wrap gap-x-4 gap-y-1 border-t border-kink/10">
+      <span>✔ {done} {done === 1 ? 'job' : 'jobs'} done on Kivo</span>
+      {ns > 0 && <span className="text-[#C62828] font-semibold">⚠ {ns} no-show{ns > 1 ? 's' : ''}</span>}
+      {cp > 0 && <span className="text-[#C62828] font-semibold">⚠ {cp} complaint{cp > 1 ? 's' : ''}</span>}
+      {done === 0 && <span className="opacity-70">No Kivo history yet</span>}
     </div>
   )
 }

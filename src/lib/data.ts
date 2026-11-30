@@ -25,17 +25,17 @@ const SEED_TIME = '2026-11-01T09:00:00.000Z'
 export const SEED_PROVIDERS: Provider[] = [
   {
     id: 'p-balwinder', name: 'Balwinder Singh', trade: 'pump_mechanic', village: 'Sanaur', serviceRadiusKm: 15,
-    phone: '+91 90000 00101 (Demo)', visitCharge: 200, availability: 'Available', rating: 4.6, ratingCount: 23,
+    phone: '+91 90000 00101 (Demo)', visitCharge: 200, availability: 'Available', rating: 4.6, ratingCount: 23, jobsDone: 26,
     verification: 'Phone-verified', createdAt: SEED_TIME,
   },
   {
     id: 'p-harpreet-kaur', name: 'Harpreet Kaur', trade: 'electrician', village: 'Bahadurgarh', serviceRadiusKm: 15,
-    phone: '+91 90000 00102 (Demo)', visitCharge: 150, availability: 'Available', rating: 4.4, ratingCount: 11,
+    phone: '+91 90000 00102 (Demo)', visitCharge: 150, availability: 'Available', rating: 4.4, ratingCount: 11, jobsDone: 12, noShows: 1,
     verification: 'Self-registered', createdAt: SEED_TIME,
   },
   {
     id: 'p-gurdev', name: 'Gurdev Singh', trade: 'plumber', village: 'Ghanaur', serviceRadiusKm: 12,
-    phone: '+91 90000 00103 (Demo)', visitCharge: 180, availability: 'Busy', rating: 4.2, ratingCount: 8,
+    phone: '+91 90000 00103 (Demo)', visitCharge: 180, availability: 'Busy', rating: 4.2, ratingCount: 8, jobsDone: 9,
     verification: 'Self-registered', createdAt: SEED_TIME,
   },
 ]

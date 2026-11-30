@@ -18,6 +18,7 @@ export default function App() {
   const [mode, setMode] = useState<Mode>('household')
   const [demo, setDemo] = useState<DemoCmd | null>(null)
   const [demoOpen, setDemoOpen] = useState(false)
+  const [householdWaiting, setHouseholdWaiting] = useState(false)
   const [debugOpen, setDebugOpen] = useState(() => location.hash === '#debug')
   const taps = useRef<number[]>([])
 
@@ -42,7 +43,7 @@ export default function App() {
 
   // Live counts from the shared inbox, so a request made on one tab is visible on the others.
   const badge: Record<Mode, number> = {
-    household: 0,
+    household: householdWaiting && mode !== 'household' ? 1 : 0,
     technician: consentCalls(store.requests).length + pendingJobs(store.requests).length,
     referral: openReferrals(store.requests).length,
   }
@@ -80,9 +81,10 @@ export default function App() {
       </header>
 
       <main className="flex-1 w-full max-w-xl mx-auto px-4 py-5">
-        {mode === 'household' && <Household demo={demo} onDemoEnd={() => setDemo(null)} />}
-        {mode === 'technician' && <Technician />}
-        {mode === 'referral' && <Referral />}
+        {/* All three stay mounted so switching tabs mid-request never loses the household's progress. */}
+        <div hidden={mode !== 'household'}><Household demo={demo} onDemoEnd={() => setDemo(null)} onNeedsUser={setHouseholdWaiting} /></div>
+        <div hidden={mode !== 'technician'}><Technician /></div>
+        <div hidden={mode !== 'referral'}><Referral /></div>
         <p className="text-center text-xs opacity-60 mt-8">
           <DemoTag label="Demo data" /> Providers, ETAs, calls, referral replies and availability are simulated. Phone numbers are fictional. Everything stays on this device.
         </p>

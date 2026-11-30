@@ -91,7 +91,17 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     addProvider: (p) => setData((d) => ({ ...d, providers: [...d.providers.filter((x) => x.id !== p.id), p] })),
     updateProvider: (id, patch) => setData((d) => ({ ...d, providers: d.providers.map((p) => (p.id === id ? { ...p, ...patch } : p)) })),
     addBooking: (b) => setData((d) => ({ ...d, bookings: [b, ...d.bookings] })),
-    updateBooking: (id, patch) => setData((d) => ({ ...d, bookings: d.bookings.map((b) => (b.id === id ? { ...b, ...patch } : b)) })),
+    updateBooking: (id, patch) => setData((d) => {
+      const before = d.bookings.find((b) => b.id === id)
+      if (!before) return d
+      const after = { ...before, ...patch }
+      const bump = (p: Provider, key: 'jobsDone' | 'noShows' | 'complaints') => ({ ...p, [key]: (p[key] ?? 0) + 1 })
+      let providers = d.providers
+      // Trust record: count each finished job and each report exactly once.
+      if (after.status === 'Done' && before.status !== 'Done' && after.issue !== 'no-show') providers = providers.map((p) => (p.id === after.providerId ? bump(p, 'jobsDone') : p))
+      if (after.issue && !before.issue) providers = providers.map((p) => (p.id === after.providerId ? bump(p, after.issue === 'no-show' ? 'noShows' : 'complaints') : p))
+      return { ...d, providers, bookings: d.bookings.map((b) => (b.id === id ? after : b)) }
+    }),
     addRequest: (r) => setData((d) => ({ ...d, requests: [r, ...d.requests.filter((x) => x.id !== r.id)].slice(0, 50) })),
     putRequest: (r) => setData((d) => ({ ...d, requests: d.requests.map((x) => (x.id === r.id ? r : x)) })),
     rateProvider: (id, stars) => setData((d) => ({

@@ -30,6 +30,11 @@ export interface Provider {
   verification: Verification
   referralSource?: ReferralSource
   consentAt?: string // ISO timestamp when the technician consented to be listed
+  /** Trust record, built from real bookings (section 8). Missing = 0. */
+  jobsDone?: number
+  noShows?: number
+  complaints?: number
+  verifiedAt?: string // when the phone number was confirmed
   landmark?: string
   createdAt: string
 }
@@ -57,6 +62,8 @@ export interface Booking {
   householdConfirmedAt: string
   technicianAcceptedAt: string
   rating?: number
+  /** What the household reported, if anything went wrong. */
+  issue?: 'no-show' | 'complaint'
 }
 
 /**

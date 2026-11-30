@@ -27,7 +27,7 @@ const FALLBACK_BUTTONS: { trade: Trade; label: string; sub: string }[] = [
 
 type Line = { text: string; who?: string; demo?: boolean }
 
-export default function Household({ demo, onDemoEnd }: { demo: DemoCmd | null; onDemoEnd: () => void }) {
+export default function Household({ demo, onDemoEnd, onNeedsUser }: { demo: DemoCmd | null; onDemoEnd: () => void; onNeedsUser?: (yes: boolean) => void }) {
   const store = useStore()
   const voice = useVoice()
   const [s, dispatch] = useReducer(reducer, store.lang, initialFlow)
@@ -196,25 +196,33 @@ export default function Household({ demo, onDemoEnd }: { demo: DemoCmd | null; o
     let t: ReturnType<typeof setTimeout> | undefined
     let alive = true
     say(line).then(() => {
-      if (!alive) return
-      t = setTimeout(() => nextStatus(), demoFast.current ? 1800 : 4500)
+      // The technician moves the job along from the Mistri tab. Only Demo Mode advances by itself.
+      if (!alive || !demoFast.current) return
+      t = setTimeout(() => nextStatus(), 1800)
     })
     return () => { alive = false; if (t) clearTimeout(t) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [s.step, booking?.status])
 
+  // Tell the app when the household has to act (e.g. confirm after the technician accepted on the Mistri tab).
+  const needsUser = ['confirmBooking', 'techDeclined', 'rating'].includes(s.step) || (s.step === 'community' && ['refused', 'none'].includes(s.community.phase))
+  useEffect(() => { onNeedsUser?.(needsUser) }, [needsUser, onNeedsUser])
+
   /* ------------------------------------------- shared requests (other tabs) */
 
   // The technician answered the job request (Mistri tab, demo phone, or Demo Mode).
   useEffect(() => {
-    if (s.step !== 'requesting' || !myJobReq) return
-    if (myJobReq.status === 'accepted') respondAsTech(true, 'manual')
-    else if (myJobReq.status === 'declined') respondAsTech(false, 'manual')
+    // Look the request up fresh: the render-time copy can still point at the previous request.
+    const r = storeRef.current.requests.find((x): x is JobRequest => isJob(x) && x.id === jobReq.current?.id)
+    if (s.step !== 'requesting' || !r || r.providerId !== sRef.current.providerId) return
+    if (r.status === 'accepted') respondAsTech(true, 'manual')
+    else if (r.status === 'declined') respondAsTech(false, 'manual')
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [s.step, myJobReq?.status])
 
   // The referral request moved on: a partner recommended someone, then that person answered the consent call.
   useEffect(() => {
+    const myRefReq = storeRef.current.requests.find((x): x is ReferralRequest => isReferral(x) && x.id === refReq.current?.id)
     if (s.step !== 'community' || !myRefReq) return
     const c = s.community
     if (c.phase === 'asking' && myRefReq.status !== 'open' && myRefReq.status !== 'cancelled') {
@@ -262,7 +270,7 @@ export default function Household({ demo, onDemoEnd }: { demo: DemoCmd | null; o
 
   function nextStatus() {
     const b = storeRef.current.bookings.find((x) => x.id === sRef.current.bookingId)
-    if (!b) return
+    if (!b || b.issue === 'no-show') return
     const i = BOOKING_STATUSES.indexOf(b.status)
     if (i < BOOKING_STATUSES.length - 1) {
       const next = BOOKING_STATUSES[i + 1]
@@ -308,6 +316,15 @@ export default function Household({ demo, onDemoEnd }: { demo: DemoCmd | null; o
     storeRef.current.putRequest(res.request)
   }
 
+  /** Household reports a problem. It is saved on the technician's trust record. */
+  function report(issue: 'no-show' | 'complaint') {
+    const b = storeRef.current.bookings.find((x) => x.id === sRef.current.bookingId)
+    if (!b || b.issue) return
+    storeRef.current.updateBooking(b.id, { issue })
+    log(`Household reported ${issue} for ${provider?.name} (booking ${b.id})`)
+    void say(M.reported(L))
+  }
+
   function rate(n: number) {
     const st = sRef.current
     if (st.bookingId) storeRef.current.updateBooking(st.bookingId, { rating: n })
@@ -319,6 +336,8 @@ export default function Household({ demo, onDemoEnd }: { demo: DemoCmd | null; o
   function startOver() {
     cancelOpenRequests()
     flowNonce.current += 1
+    jobReq.current = null
+    refReq.current = null
     dispatch({ type: 'RESET', lang: storeRef.current.lang }); setUserLine(null); voice.resetFailures()
   }
 
@@ -339,7 +358,10 @@ export default function Household({ demo, onDemoEnd }: { demo: DemoCmd | null; o
       setDebug({ transcript: best.a, detectedLanguage: i.language, intent: i, corrections: best.p.corrections })
       log(`Intent ${useful ? '' : '(unusable) '}${JSON.stringify(i)}${best.p.corrections.length ? ` corrections: ${best.p.corrections.join(', ')}` : ''}`)
       if (!useful) return false
-      if (['thanks', 'noBooking'].includes(st.step)) dispatch({ type: 'RESET', lang: storeRef.current.lang })
+      if (['thanks', 'noBooking'].includes(st.step)) {
+        flowNonce.current += 1; jobReq.current = null; refReq.current = null // a new request never reuses the old one's answers
+        dispatch({ type: 'RESET', lang: storeRef.current.lang })
+      }
       // Romanized mixed speech is ambiguous → reply in the user's chosen language; native script is decisive.
       const replyLang = /[ऀ-੿]/.test(best.a) ? (i.language as Lang) : storeRef.current.lang
       dispatch({ type: 'REQUEST', parse: best.p, transcript: best.a, replyLang })
@@ -553,7 +575,7 @@ export default function Household({ demo, onDemoEnd }: { demo: DemoCmd | null; o
 
       {s.step === 'requesting' && provider && (
         <>
-          <Spinner label={M.sending(L, provider.name)} />
+          <Spinner label={M.waitingFor(L, provider.name)} />
           <PhoneSim title={`${provider.name}'s phone`}>
             <div className="text-lg font-bold">🔔 Nawi job – {TRADE_NAME[provider.trade]}</div>
             <div>📍 {s.village} · {distanceKm(provider.village, s.village as Village)} km</div>
@@ -589,7 +611,7 @@ export default function Household({ demo, onDemoEnd }: { demo: DemoCmd | null; o
         </>
       )}
 
-      {s.step === 'booked' && booking && provider && <BookedView booking={booking} provider={provider} onNext={nextStatus} />}
+      {s.step === 'booked' && booking && provider && <BookedView booking={booking} provider={provider} onNext={nextStatus} onReport={report} onStartOver={startOver} />}
 
       {s.step === 'rating' && (
         <>
@@ -699,7 +721,7 @@ function CommunityView({ s, lang, request, onTechAnswer, onSimulate, onRetry, on
   )
 }
 
-function BookedView({ booking, provider, onNext }: { booking: Booking; provider: Provider; onNext: () => void }) {
+function BookedView({ booking, provider, onNext, onReport, onStartOver }: { booking: Booking; provider: Provider; onNext: () => void; onReport: (i: 'no-show' | 'complaint') => void; onStartOver: () => void }) {
   const idx = BOOKING_STATUSES.indexOf(booking.status)
   return (
     <div className="w-full space-y-4">
@@ -720,7 +742,18 @@ function BookedView({ booking, provider, onNext }: { booking: Booking; provider:
         <div>📞 {provider.phone} <DemoTag label="Fictional" /></div>
         <VerificationBadge v={provider.verification} />
       </div>
-      <BigButton tone="grey" className="w-full text-base" onClick={onNext}>⏭ Next status (Demo)</BigButton>
+      <div className="text-center text-base">👉 {provider.name} updates this from the <b>Mistri</b> tab.</div>
+      {booking.issue ? (
+        <div className="bg-[#fdecea] rounded-2xl p-3 text-center font-semibold">⚠ Reported: {booking.issue === 'no-show' ? 'did not come' : 'problem with the work'}. Saved on {provider.name}'s record.</div>
+      ) : (
+        <div className="grid grid-cols-2 gap-2">
+          <BigButton tone="white" className="text-base" onClick={() => onReport('no-show')}>⏰ Nahi aaye / Didn't come</BigButton>
+          <BigButton tone="white" className="text-base" onClick={() => onReport('complaint')}>⚠ Shikayat / Complaint</BigButton>
+        </div>
+      )}
+      {booking.issue === 'no-show'
+        ? <BigButton className="w-full" onClick={onStartOver}>🔄 Hor mistri labho / Find someone else</BigButton>
+        : <button className="w-full text-sm underline opacity-60" onClick={onNext}>⏭ Next status (Demo)</button>}
     </div>
   )
 }
