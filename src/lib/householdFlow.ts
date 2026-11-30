@@ -61,6 +61,11 @@ export type Action =
   | { type: 'WORK_DONE' }
   | { type: 'RATE'; stars: number }
 
+/** Shown to technicians and partners when the household tapped a button instead of describing the problem. */
+const TAPPED_SUMMARY: Record<Trade, string> = {
+  plumber: 'water / plumbing problem', electrician: 'electrical problem', pump_mechanic: 'motor / pump problem', vehicle_mechanic: 'vehicle problem',
+}
+
 function advance(s: FlowState): FlowState {
   if (s.safety && !s.safetyAcked) return { ...s, step: 'safety' }
   if (!s.service) return { ...s, step: 'needService' }
@@ -89,7 +94,7 @@ export function reducer(s: FlowState, a: Action): FlowState {
       })
     }
     case 'SET_SERVICE':
-      return advance({ ...s, service: a.service, problemSummary: s.problemSummary || `${a.service} (tap)` })
+      return advance({ ...s, service: a.service, problemSummary: s.problemSummary || TAPPED_SUMMARY[a.service] })
     case 'SET_VILLAGE':
       return advance({ ...s, village: a.village, villageOptions: [] })
     case 'SAFETY_ACK':

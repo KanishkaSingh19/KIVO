@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
-import type { Booking, DebugEvent, Intent, Lang, Provider, ReferralPartner, ReferralSource } from './types'
+import type { Booking, DebugEvent, Intent, KivoRequest, Lang, Provider, ReferralPartner, ReferralSource } from './types'
 import { SEED_PARTNERS, SEED_PROVIDERS } from './data'
 
 /** Everything lives in localStorage on this device only. Swap this module for an API client later. */
@@ -21,6 +21,8 @@ interface Persisted {
   providers: Provider[]
   partners: ReferralPartner[]
   bookings: Booking[]
+  /** Shared inbox between household, technician and referral partner (see requests.ts). */
+  requests: KivoRequest[]
   lang: Lang
   muted: boolean
 }
@@ -31,7 +33,7 @@ const emptyDebug: DebugState = {
 }
 
 const fresh = (): Persisted => ({
-  providers: structuredClone(SEED_PROVIDERS), partners: structuredClone(SEED_PARTNERS), bookings: [], lang: 'pa-IN', muted: false,
+  providers: structuredClone(SEED_PROVIDERS), partners: structuredClone(SEED_PARTNERS), bookings: [], requests: [], lang: 'pa-IN', muted: false,
 })
 
 function load(): Persisted {
@@ -50,6 +52,9 @@ interface Store extends Persisted {
   updateProvider: (id: string, patch: Partial<Provider>) => void
   addBooking: (b: Booking) => void
   updateBooking: (id: string, patch: Partial<Booking>) => void
+  addRequest: (r: KivoRequest) => void
+  /** Replace a request by id (callers pass the full updated object). */
+  putRequest: (r: KivoRequest) => void
   rateProvider: (id: string, stars: number) => void
   log: (msg: string) => void
   setDebug: (patch: Partial<DebugState>) => void
@@ -62,7 +67,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [data, setData] = useState<Persisted>(load)
   const [debug, setDebugState] = useState<DebugState>(emptyDebug)
 
-  useEffect(() => { localStorage.setItem(KEY, JSON.stringify(data)) }, [data])
+  useEffect(() => { try { localStorage.setItem(KEY, JSON.stringify(data)) } catch { /* storage full or blocked */ } }, [data])
+
+  // Cross-tab sync: when another tab (Household / Mistri / Referral) saves, load its data here.
+  // This is what lets one person demo all three roles side by side.
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => { if (e.key === KEY && e.newValue) setData(load()) }
+    window.addEventListener('storage', onStorage)
+    return () => window.removeEventListener('storage', onStorage)
+  }, [])
 
   const log = useCallback((msg: string) => {
     const t = new Date().toLocaleTimeString()
@@ -79,6 +92,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     updateProvider: (id, patch) => setData((d) => ({ ...d, providers: d.providers.map((p) => (p.id === id ? { ...p, ...patch } : p)) })),
     addBooking: (b) => setData((d) => ({ ...d, bookings: [b, ...d.bookings] })),
     updateBooking: (id, patch) => setData((d) => ({ ...d, bookings: d.bookings.map((b) => (b.id === id ? { ...b, ...patch } : b)) })),
+    addRequest: (r) => setData((d) => ({ ...d, requests: [r, ...d.requests.filter((x) => x.id !== r.id)].slice(0, 50) })),
+    putRequest: (r) => setData((d) => ({ ...d, requests: d.requests.map((x) => (x.id === r.id ? r : x)) })),
     rateProvider: (id, stars) => setData((d) => ({
       ...d,
       providers: d.providers.map((p) => p.id !== id ? p : {

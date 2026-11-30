@@ -31,6 +31,15 @@ Tap **Demo Mode** at the top of the app:
   → added to Kivo → booked.
 - **Demo C** (after B): the next Dakala household finds Raju directly.
 
+**Live across tabs (all three roles talking to each other):** open Kivo in two or three browser tabs side by side.
+1. **Ghar tab:** tap **Electricity**, then **Dakala**, then **Haan**. Nobody is listed, so the request goes to local partners.
+2. **Referral tab** (red badge): open the request as Sharma General Store and say or type "Raju electrician, bus stand de kol".
+3. **Mistri tab** (red badge): Raju gets Kivo's consent call. Answer **Haan** to both questions.
+4. **Ghar tab:** Raju has joined. Confirm, and the booking is made.
+
+For a registered technician, ask for a **Motor / Pump** in **Sanaur** and accept the job as Balwinder on the Mistri tab.
+The tabs share data through the browser's storage, so they must be in the same browser.
+
 Add `#debug` to the URL to see each spoken sentence turn into structured intent JSON.
 
 ## Run

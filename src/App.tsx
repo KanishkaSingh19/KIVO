@@ -8,6 +8,7 @@ import Technician from './screens/Technician'
 import Referral from './screens/Referral'
 import DebugPanel from './components/DebugPanel'
 import { DemoTag } from './components/ui'
+import { consentCalls, openReferrals, pendingJobs } from './lib/requests'
 
 type Mode = 'household' | 'technician' | 'referral'
 
@@ -37,6 +38,13 @@ export default function App() {
     setMode('household')
     setDemoOpen(false)
     setDemo({ kind, nonce: Date.now() })
+  }
+
+  // Live counts from the shared inbox, so a request made on one tab is visible on the others.
+  const badge: Record<Mode, number> = {
+    household: 0,
+    technician: consentCalls(store.requests).length + pendingJobs(store.requests).length,
+    referral: openReferrals(store.requests).length,
   }
 
   const tabs: { id: Mode; icon: string; label: string; sub: string }[] = [
@@ -84,7 +92,10 @@ export default function App() {
         <div className="max-w-xl mx-auto grid grid-cols-3">
           {tabs.map((t) => (
             <button key={t.id} onClick={() => { setDemo(null); setMode(t.id) }}
-              className={`py-2 flex flex-col items-center ${mode === t.id ? 'text-kgreen bg-kgreen/10 font-extrabold' : 'opacity-70'}`}>
+              className={`relative py-2 flex flex-col items-center ${mode === t.id ? 'text-kgreen bg-kgreen/10 font-extrabold' : 'opacity-70'}`}>
+              {badge[t.id] > 0 && (
+                <span className="absolute top-1 right-1/4 min-w-6 h-6 px-1 rounded-full bg-[#C62828] text-white text-sm font-extrabold grid place-items-center" aria-label={`${badge[t.id]} new`}>{badge[t.id]}</span>
+              )}
               <span className="text-2xl">{t.icon}</span>
               <span className="text-base leading-tight">{t.label}</span>
               <span className="text-[11px] leading-tight opacity-70">{t.sub}</span>

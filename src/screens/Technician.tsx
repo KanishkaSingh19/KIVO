@@ -1,12 +1,13 @@
 import { useCallback, useRef, useState, type ReactNode } from 'react'
-import type { Lang, Provider, Trade, Village } from '../lib/types'
+import type { JobRequest, Lang, Provider, ReferralRequest, Trade, Village } from '../lib/types'
 import { TRADES, VILLAGES } from '../lib/types'
 import { nextDemoPhone, uid } from '../lib/data'
 import { M, TRADE_ICON, TRADE_NAME } from '../lib/i18n'
 import { parseAvailability, parseRegistration, parseYesNo, type Registration } from '../lib/parser'
 import { useStore } from '../lib/store'
 import { useVoice } from '../lib/voice'
-import { BigButton, KivoSays, MicButton, UserSaid, VerificationBadge, YesNo } from '../components/ui'
+import { BigButton, KivoSays, MicButton, PhoneSim, UserSaid, VerificationBadge, YesNo } from '../components/ui'
+import { answerConsent, consentCalls, pendingJobs } from '../lib/requests'
 
 type Draft = { name: string; trade: Trade | ''; village: Village | ''; radius: number | null }
 
@@ -98,8 +99,74 @@ export default function Technician() {
 
   const myJobs = store.bookings.filter((b) => b.providerId === meId)
 
+  /* ---------------------------------------------- incoming (from households) */
+
+  const calls = consentCalls(store.requests)
+  const jobs = pendingJobs(store.requests)
+  const providerName = (id: string) => store.providers.find((p) => p.id === id)?.name ?? 'Technician'
+
+  function answerJobRequest(r: JobRequest, accept: boolean) {
+    store.putRequest({ ...r, status: accept ? 'accepted' : 'declined' })
+    store.log(`${providerName(r.providerId)} ${accept ? 'ACCEPTED' : 'DECLINED'} the ${r.village} job (Mistri tab)`)
+    void say(accept ? `Theek hai. ${r.village} de ghar nu dass ditta.` : 'Koi gal nahi. Asi hor mistri labh lavange.')
+  }
+
+  function answerCall(r: ReferralRequest, yes: boolean) {
+    const partner = store.partners.find((p) => p.id === r.partnerId)
+    const res = answerConsent(r, yes, partner)
+    if (res.provider) {
+      store.addProvider(res.provider)
+      store.log(`Provider CREATED: ${res.provider.name} · Community-referred via ${partner?.name} (consent on Mistri tab)`)
+    }
+    store.putRequest(res.request)
+    store.log(`${r.candidateName} answered ${yes ? 'YES' : 'NO'} to ${r.jobConsent === undefined ? 'taking the job' : 'number sharing'} (Mistri tab)`)
+    if (res.request.status === 'refused') void say(M.refused(L, r.candidateName ?? ''))
+    else if (res.request.status === 'joined') void say(M.added(L, r.candidateName ?? ''))
+    else void say(M.q2(L))
+  }
+
+  /** One mic answers whichever call is on top: consent calls first, then job requests. */
+  const onIncomingVoice = (alts: string[]) => {
+    const text = alts[0]
+    setHeard(text)
+    const yn = parseYesNo(text)
+    if (!yn) return voice.notUnderstood()
+    voice.resetFailures()
+    if (calls[0]) answerCall(calls[0], yn === 'yes')
+    else if (jobs[0]) answerJobRequest(jobs[0], yn === 'yes')
+  }
+
+  const incoming = (calls.length > 0 || jobs.length > 0) && (
+    <div className="space-y-3">
+      <div className="font-extrabold text-lg">🔔 Incoming ({calls.length + jobs.length})</div>
+      {calls.map((r) => {
+        const partner = store.partners.find((p) => p.id === r.partnerId)
+        return (
+          <PhoneSim key={r.id} title={`Kivo → ${r.candidateName} (not on Kivo yet)`}>
+            <div className="text-sm">🤝 {partner?.name ?? 'A local partner'} recommended you for a {TRADE_NAME[r.trade].toLowerCase()} job in 📍 {r.village}.</div>
+            <div className={`text-lg font-bold ${r.jobConsent ? 'opacity-50' : ''}`}>1. {M.q1(L)} {r.jobConsent && '✅'}</div>
+            {r.jobConsent && <div className="text-lg font-bold">2. {M.q2(L)}</div>}
+            <YesNo onYes={() => answerCall(r, true)} onNo={() => answerCall(r, false)} />
+          </PhoneSim>
+        )
+      })}
+      {jobs.map((r) => (
+        <PhoneSim key={r.id} title={`${providerName(r.providerId)}'s phone`}>
+          <div className="text-lg font-bold">🔔 Nawi job – {TRADE_NAME[r.trade]}</div>
+          <div>📍 {r.village} · {r.distanceKm} km · {r.problemSummary}</div>
+          <div className="grid grid-cols-2 gap-2">
+            <BigButton onClick={() => answerJobRequest(r, true)}>Accept</BigButton>
+            <BigButton tone="white" onClick={() => answerJobRequest(r, false)}>Decline</BigButton>
+          </div>
+        </PhoneSim>
+      ))}
+      <MicButton size="md" onFinal={onIncomingVoice} label="Haan / Nahi" />
+    </div>
+  )
+
   return (
     <div className="w-full flex flex-col gap-4">
+      {incoming}
       <div className="grid grid-cols-2 gap-2">
         <BigButton tone={tab === 'profile' ? 'green' : 'white'} onClick={() => setTab('profile')}>👤 Mera profile</BigButton>
         <BigButton tone={tab === 'register' ? 'green' : 'white'} onClick={() => { setTab('register'); void say(M.regPrompt(L)) }}>📝 Register</BigButton>

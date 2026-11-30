@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useReducer, useRef, useState, type ReactNode } from 'react'
-import type { Booking, Lang, Provider, Trade, Village } from '../lib/types'
+import type { Booking, JobRequest, Lang, Provider, ReferralRequest, Trade, Village } from '../lib/types'
 import { BOOKING_STATUSES, VILLAGES } from '../lib/types'
-import { busyNearby, distanceKm, etaMinutes, nextDemoPhone, searchProviders, simulateReferral, uid } from '../lib/data'
+import { busyNearby, distanceKm, etaMinutes, searchProviders, simulateReferral, uid } from '../lib/data'
+import { answerConsent, isJob, isReferral, recommend, toReferral } from '../lib/requests'
 import { initialFlow, reducer, type FlowState } from '../lib/householdFlow'
 import { M, TRADE_ICON, TRADE_NAME } from '../lib/i18n'
 import { isSafetyRisk, parseRating, parseRequest, parseYesNo } from '../lib/parser'
@@ -40,10 +41,16 @@ export default function Household({ demo, onDemoEnd }: { demo: DemoCmd | null; o
   const speechRef = useRef<Promise<void>>(Promise.resolve())
   const techAcceptedAt = useRef('')
   const demoFast = useRef(false)
+  // Shared requests this household is waiting on (answered from the Mistri / Referral tabs).
+  const flowNonce = useRef(0)
+  const jobReq = useRef<{ key: string; id: string } | null>(null)
+  const refReq = useRef<{ key: string; id: string } | null>(null)
 
   const L: Lang = s.transcript ? s.reqLang : store.lang
   const provider = store.providers.find((p) => p.id === s.providerId)
   const booking = store.bookings.find((b) => b.id === s.bookingId)
+  const myJobReq = store.requests.find((r): r is JobRequest => isJob(r) && r.id === jobReq.current?.id)
+  const myRefReq = store.requests.find((r): r is ReferralRequest => isReferral(r) && r.id === refReq.current?.id)
   const { log, setDebug } = store
 
   const say = useCallback((text: string) => {
@@ -81,9 +88,21 @@ export default function Household({ demo, onDemoEnd }: { demo: DemoCmd | null; o
         const p = storeRef.current.providers.find((x) => x.id === st.providerId)
         if (!p) break
         setDebug({ selectedProvider: p.name, bookingStatus: 'Request sent (awaiting technician)' })
-        log(`Request sent to ${p.name} (Demo: simulated technician phone)`)
+        const key = `${flowNonce.current}:${p.id}:${st.matchIdx}`
+        if (jobReq.current?.key !== key) {
+          const id = uid('jr')
+          jobReq.current = { key, id }
+          const m = st.matches[st.matchIdx]
+          storeRef.current.addRequest({
+            id, kind: 'job', providerId: p.id, trade: st.service as Trade, village: st.village as Village, problemSummary: st.problemSummary,
+            distanceKm: m?.distanceKm ?? distanceKm(p.village, st.village as Village), createdAt: new Date().toISOString(), status: 'pending',
+          })
+          log(`Job request sent to ${p.name} → waiting for an answer on the Mistri tab`)
+        }
         void say(M.sending(lang, p.name))
-        const t = setTimeout(() => respondAsTech(true, 'auto'), 3500)
+        // Demo Mode has nobody on the Mistri tab, so the technician auto-accepts there.
+        if (!demoFast.current) break
+        const t = setTimeout(() => answerJob(true), 3500)
         return () => clearTimeout(t)
       }
       case 'techDeclined': {
@@ -126,12 +145,17 @@ export default function Household({ demo, onDemoEnd }: { demo: DemoCmd | null; o
     switch (c.phase) {
       case 'asking': {
         void say(M.noneListed(L, s.village as Village, s.service as Trade))
-        log(`Community discovery: asking referral partners near ${s.village} (Demo)`)
-        t = setTimeout(() => {
-          const r = c.attempt >= 3 ? null : simulateReferral(storeRef.current.partners, s.service as Trade, s.village as Village, c.attempt)
-          if (r) log(`Referral partner ${r.partner.name} replied: "${r.quote}" (Demo response)`)
-          dispatch({ type: 'REFERRAL_REPLY', referral: r })
-        }, 2800)
+        const key = `${flowNonce.current}:${c.attempt}`
+        if (refReq.current?.key !== key) {
+          const id = uid('rr')
+          refReq.current = { key, id }
+          storeRef.current.addRequest({
+            id, kind: 'referral', trade: s.service as Trade, village: s.village as Village, problemSummary: s.problemSummary,
+            createdAt: new Date().toISOString(), status: 'open',
+          })
+          log(`Community discovery: request posted to referral partners near ${s.village} → answer on the Referral tab`)
+        }
+        if (demoFast.current) t = setTimeout(simulatePartnerReply, 2800)
         break
       }
       case 'replied':
@@ -141,12 +165,11 @@ export default function Household({ demo, onDemoEnd }: { demo: DemoCmd | null; o
         }
         break
       case 'calling':
-        log(`Consent call to ${c.referral?.name}: Q1 can you take this job? (Demo)`)
-        void say(`${M.callingTech(L, c.referral?.name ?? '')} ${M.q1(L)}`)
+        log(`Consent call to ${c.referral?.name}: Q1 can you take this job? (answered on the Mistri tab)`)
+        void say(M.callingTech(L, c.referral?.name ?? ''))
         break
       case 'q2':
         log('Consent Q2: may we share your number on Kivo?')
-        void say(M.q2(L))
         break
       case 'added':
         say(M.added(L, c.referral?.name ?? '')).then(() => { t = setTimeout(() => dispatch({ type: 'GO_CONFIRM_BOOKING' }), 600) })
@@ -179,6 +202,61 @@ export default function Household({ demo, onDemoEnd }: { demo: DemoCmd | null; o
     return () => { alive = false; if (t) clearTimeout(t) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [s.step, booking?.status])
+
+  /* ------------------------------------------- shared requests (other tabs) */
+
+  // The technician answered the job request (Mistri tab, demo phone, or Demo Mode).
+  useEffect(() => {
+    if (s.step !== 'requesting' || !myJobReq) return
+    if (myJobReq.status === 'accepted') respondAsTech(true, 'manual')
+    else if (myJobReq.status === 'declined') respondAsTech(false, 'manual')
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [s.step, myJobReq?.status])
+
+  // The referral request moved on: a partner recommended someone, then that person answered the consent call.
+  useEffect(() => {
+    if (s.step !== 'community' || !myRefReq) return
+    const c = s.community
+    if (c.phase === 'asking' && myRefReq.status !== 'open' && myRefReq.status !== 'cancelled') {
+      const r = toReferral(myRefReq, storeRef.current.partners)
+      if (r) { log(`${r.partner.name} recommended: "${r.quote}"`); dispatch({ type: 'REFERRAL_REPLY', referral: r }) }
+      return
+    }
+    if (!['calling', 'q1', 'q2'].includes(c.phase)) return
+    // Replay the technician's answers into the flow, in order.
+    if (myRefReq.jobConsent !== undefined && c.job === undefined) dispatch({ type: 'TECH_ANSWER', yes: myRefReq.jobConsent })
+    if (myRefReq.jobConsent && myRefReq.shareConsent !== undefined && c.share === undefined) dispatch({ type: 'TECH_ANSWER', yes: myRefReq.shareConsent })
+    if (myRefReq.status === 'joined' && myRefReq.providerId) {
+      techAcceptedAt.current = new Date().toISOString()
+      log(`Provider CREATED: ${myRefReq.candidateName} · Community-referred · consent given`)
+      dispatch({ type: 'COMMUNITY_ADDED', providerId: myRefReq.providerId })
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [s.step, s.community.phase, myRefReq?.status, myRefReq?.jobConsent, myRefReq?.shareConsent])
+
+  /** Answer the job request as the technician (demo phone on this screen, or Demo Mode). */
+  function answerJob(accept: boolean) {
+    const r = storeRef.current.requests.find((x): x is JobRequest => isJob(x) && x.id === jobReq.current?.id)
+    if (r?.status === 'pending') storeRef.current.putRequest({ ...r, status: accept ? 'accepted' : 'declined' })
+  }
+
+  /** Demo stand-in for a shopkeeper answering on the Referral tab. */
+  function simulatePartnerReply() {
+    const st = sRef.current
+    const r = storeRef.current.requests.find((x): x is ReferralRequest => isReferral(x) && x.id === refReq.current?.id)
+    if (!r || r.status !== 'open') return
+    const sim = st.community.attempt >= 3 ? null : simulateReferral(storeRef.current.partners, st.service as Trade, st.village as Village, st.community.attempt)
+    if (!sim) { storeRef.current.putRequest({ ...r, status: 'cancelled' }); dispatch({ type: 'REFERRAL_REPLY', referral: null }); return }
+    storeRef.current.putRequest(recommend(r, sim.partner, sim.name, sim.landmark, sim.quote))
+  }
+
+  /** Close anything this household was still waiting on. */
+  function cancelOpenRequests() {
+    for (const ref of [jobReq.current, refReq.current]) {
+      const r = storeRef.current.requests.find((x) => x.id === ref?.id)
+      if (r && (r.status === 'pending' || r.status === 'open' || r.status === 'recommended')) storeRef.current.putRequest({ ...r, status: 'cancelled' } as typeof r)
+    }
+  }
 
   /* -------------------------------------------------------------- actions */
 
@@ -218,27 +296,16 @@ export default function Household({ demo, onDemoEnd }: { demo: DemoCmd | null; o
     dispatch({ type: 'HOUSEHOLD_CONFIRM', yes: true, bookingId: b.id })
   }
 
+  /** Answer the consent call as the recommended technician (demo phone on this screen, or Demo Mode). */
   function techAnswer(yes: boolean) {
-    const st = sRef.current
-    const c = st.community
+    const c = sRef.current.community
     if (!['calling', 'q1', 'q2'].includes(c.phase)) return
-    log(`${c.referral?.name} answered ${yes ? 'YES' : 'NO'} to ${c.phase === 'q2' ? 'number sharing' : 'taking the job'}`)
-    dispatch({ type: 'TECH_ANSWER', yes })
-    if (c.phase === 'q2' && yes && c.job && c.referral) {
-      const now = new Date().toISOString()
-      const r = c.referral
-      const p: Provider = {
-        id: uid('p'), name: r.name, trade: st.service as Trade, village: r.partner.village, serviceRadiusKm: 10,
-        phone: nextDemoPhone(), visitCharge: 150, availability: 'Available', rating: 0, ratingCount: 0,
-        verification: 'Community-referred',
-        referralSource: { partnerId: r.partner.id, partnerName: r.partner.name, partnerVillage: r.partner.village, note: r.quote },
-        consentAt: now, landmark: r.landmark, createdAt: now,
-      }
-      storeRef.current.addProvider(p)
-      techAcceptedAt.current = now
-      log(`Provider CREATED: ${p.name} · Community-referred · via ${r.partner.name} · consent ${now}`)
-      dispatch({ type: 'COMMUNITY_ADDED', providerId: p.id })
-    }
+    const r = storeRef.current.requests.find((x): x is ReferralRequest => isReferral(x) && x.id === refReq.current?.id)
+    if (!r) return
+    log(`${r.candidateName} answered ${yes ? 'YES' : 'NO'} to ${r.jobConsent === undefined ? 'taking the job' : 'number sharing'}`)
+    const res = answerConsent(r, yes, storeRef.current.partners.find((p) => p.id === r.partnerId))
+    if (res.provider) storeRef.current.addProvider(res.provider)
+    storeRef.current.putRequest(res.request)
   }
 
   function rate(n: number) {
@@ -249,7 +316,11 @@ export default function Household({ demo, onDemoEnd }: { demo: DemoCmd | null; o
     dispatch({ type: 'RATE', stars: n })
   }
 
-  function startOver() { dispatch({ type: 'RESET', lang: storeRef.current.lang }); setUserLine(null); voice.resetFailures() }
+  function startOver() {
+    cancelOpenRequests()
+    flowNonce.current += 1
+    dispatch({ type: 'RESET', lang: storeRef.current.lang }); setUserLine(null); voice.resetFailures()
+  }
 
   /* ------------------------------------------------------- voice routing */
 
@@ -477,7 +548,7 @@ export default function Household({ demo, onDemoEnd }: { demo: DemoCmd | null; o
       )}
 
       {s.step === 'community' && (
-        <CommunityView s={s} lang={L} onTechAnswer={techAnswer} onRetry={() => dispatch({ type: 'COMMUNITY_RETRY' })} onStartOver={startOver} mic={mic} />
+        <CommunityView s={s} lang={L} request={myRefReq} onTechAnswer={techAnswer} onSimulate={simulatePartnerReply} onRetry={() => { cancelOpenRequests(); dispatch({ type: 'COMMUNITY_RETRY' }) }} onStartOver={startOver} mic={mic} />
       )}
 
       {s.step === 'requesting' && provider && (
@@ -486,10 +557,10 @@ export default function Household({ demo, onDemoEnd }: { demo: DemoCmd | null; o
           <PhoneSim title={`${provider.name}'s phone`}>
             <div className="text-lg font-bold">🔔 Nawi job – {TRADE_NAME[provider.trade]}</div>
             <div>📍 {s.village} · {distanceKm(provider.village, s.village as Village)} km</div>
-            <div className="text-sm opacity-70">Auto-accepts in a few seconds (Demo)</div>
+            <div className="text-sm opacity-70">👉 {provider.name} answers on the <b>Mistri</b> tab, or answer here:</div>
             <div className="grid grid-cols-2 gap-2">
-              <BigButton onClick={() => respondAsTech(true, 'manual')}>Accept</BigButton>
-              <BigButton tone="white" onClick={() => respondAsTech(false, 'manual')}>Decline</BigButton>
+              <BigButton onClick={() => answerJob(true)}>Accept</BigButton>
+              <BigButton tone="white" onClick={() => answerJob(false)}>Decline</BigButton>
             </div>
           </PhoneSim>
         </>
@@ -550,8 +621,9 @@ function InsightBanner() {
   )
 }
 
-function CommunityView({ s, lang, onTechAnswer, onRetry, onStartOver, mic }: {
-  s: FlowState; lang: Lang; onTechAnswer: (yes: boolean) => void; onRetry: () => void; onStartOver: () => void; mic: (label?: string) => ReactNode
+function CommunityView({ s, lang, request, onTechAnswer, onSimulate, onRetry, onStartOver, mic }: {
+  s: FlowState; lang: Lang; request?: ReferralRequest; onTechAnswer: (yes: boolean) => void; onSimulate: () => void
+  onRetry: () => void; onStartOver: () => void; mic: (label?: string) => ReactNode
 }) {
   const { partners, providers } = useStore()
   const c = s.community
@@ -580,16 +652,18 @@ function CommunityView({ s, lang, onTechAnswer, onRetry, onStartOver, mic }: {
             {asked.map((p) => (
               <div key={p.id} className="bg-white rounded-xl px-4 py-2 flex justify-between items-center border border-kink/10">
                 <span>{p.kind === 'shopkeeper' ? '🏪' : '🧓'} {p.name} · {p.village}</span>
-                <span className="text-sm opacity-60">asking… <DemoTag /></span>
+                <span className="text-sm opacity-60">asking…</span>
               </div>
             ))}
           </div>
+          <div className="text-center text-base">👉 A shopkeeper or sarpanch answers on the <b>Referral</b> tab.</div>
+          <button className="w-full text-sm underline opacity-60" onClick={onSimulate}>Simulate a reply (Demo)</button>
         </>
       )}
 
       {c.referral && c.phase !== 'asking' && (
         <div className="bg-white rounded-2xl p-4 border-2 border-ksaffron">
-          <div className="text-sm font-bold opacity-70">{c.referral.partner.kind === 'shopkeeper' ? '🏪' : '🧓'} {c.referral.partner.name} · {c.referral.partner.village} <DemoTag label="Demo response" /></div>
+          <div className="text-sm font-bold opacity-70">{c.referral.partner.kind === 'shopkeeper' ? '🏪' : '🧓'} {c.referral.partner.name} · {c.referral.partner.village}</div>
           <div className="text-2xl font-extrabold mt-1">“{c.referral.quote}”</div>
           <div className="text-sm mt-2">🔒 Phone number stays hidden until {c.referral.name} consents.</div>
         </div>
@@ -599,7 +673,8 @@ function CommunityView({ s, lang, onTechAnswer, onRetry, onStartOver, mic }: {
         <PhoneSim title={`Kivo → ${c.referral.name}`}>
           <div className={`text-lg font-bold ${c.job ? 'opacity-50' : ''}`}>1. {M.q1(lang)} {c.job && '✅'}</div>
           {c.phase === 'q2' && <div className="text-lg font-bold">2. {M.q2(lang)}</div>}
-          <div className="text-sm opacity-70">Answer as {c.referral.name}:</div>
+          <div className="text-sm opacity-70">👉 {c.referral.name} answers on the <b>Mistri</b> tab, or answer here:</div>
+          {request && <div className="text-sm">Job {request.jobConsent ? '✅' : '⏳'} · Number sharing {request.shareConsent ? '✅' : '⏳'}</div>}
           <YesNo onYes={() => onTechAnswer(true)} onNo={() => onTechAnswer(false)} />
           {mic(`${c.referral.name} – Haan / Nahi`)}
         </PhoneSim>

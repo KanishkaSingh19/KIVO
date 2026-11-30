@@ -59,6 +59,41 @@ export interface Booking {
   rating?: number
 }
 
+/**
+ * Shared requests: how the three roles talk to each other. They live in the store, which is
+ * synced across browser tabs, so a household request shows up live on the Mistri and Referral tabs.
+ */
+export interface JobRequest {
+  id: string
+  kind: 'job' // household → a registered technician
+  providerId: string
+  trade: Trade
+  village: Village
+  problemSummary: string
+  distanceKm: number
+  createdAt: string
+  status: 'pending' | 'accepted' | 'declined' | 'cancelled'
+}
+
+export interface ReferralRequest {
+  id: string
+  kind: 'referral' // household → referral partners → recommended technician's consent
+  trade: Trade
+  village: Village
+  problemSummary: string
+  createdAt: string
+  status: 'open' | 'recommended' | 'joined' | 'refused' | 'cancelled'
+  partnerId?: string
+  candidateName?: string
+  landmark?: string
+  quote?: string
+  jobConsent?: boolean
+  shareConsent?: boolean
+  providerId?: string
+}
+
+export type KivoRequest = JobRequest | ReferralRequest
+
 /** Exact JSON shape an LLM intent parser must return (section 12). */
 export interface Intent {
   language: Lang | ''
