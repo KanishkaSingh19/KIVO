@@ -57,6 +57,7 @@ export const M = {
   otpOk: (l: Lang) => pick(l, { pa: 'Tuhada phone verify ho gaya.', hi: 'Aapka phone verify ho gaya.', en: 'Your phone is verified.' }),
   savedOffline: (l: Lang) => pick(l, { pa: 'Network nahi hai. Tuhadi request phone te save ho gayi, network aunde hi bhej devange.', hi: 'Network nahi hai. Aapki request phone par save ho gayi, network aate hi bhej denge.', en: 'No network. Your request is saved on this phone and will be sent as soon as the network is back.' }),
   sentNow: (l: Lang) => pick(l, { pa: 'Network aa gaya. Tuhadi request bhej ditti hai.', hi: 'Network aa gaya. Aapki request bhej di gayi hai.', en: 'Network is back. Your request has been sent.' }),
+  askingLocals: (l: Lang) => pick(l, { pa: 'Kivo nede de dukandar te sarpanch ton puchh reha hai. Jawab aunde hi dassange.', hi: 'Kivo paas ke dukandar aur sarpanch se pooch raha hai. Jawab aate hi batayenge.', en: 'Kivo is asking trusted shopkeepers and the sarpanch nearby. We will tell you as soon as someone replies.' }),
   reported: (l: Lang) => pick(l, { pa: 'Tuhadi shikayat save ho gayi. Kivo is nu dekhega.', hi: 'Aapki shikayat save ho gayi. Kivo ise dekhega.', en: 'Your report is saved. Kivo will look into it.' }),
   waitingFor: (l: Lang, n: string) => pick(l, { pa: `${n} de jawab di udeek…`, hi: `${n} ke jawab ka intezaar…`, en: `Waiting for ${n} to answer…` }),
   sending: (l: Lang, n: string) => pick(l, { pa: `${n} nu request bhej rahi haan.`, hi: `${n} ko request bhej rahi hoon.`, en: `Sending the request to ${n}.` }),

@@ -8,6 +8,7 @@ import Technician from './screens/Technician'
 import Referral from './screens/Referral'
 import DebugPanel from './components/DebugPanel'
 import { DemoTag } from './components/ui'
+import { DEMO_UI } from './lib/demoUI'
 import { consentCalls, openReferrals, pendingJobs, queuedRequests } from './lib/requests'
 
 type Mode = 'household' | 'technician' | 'referral'
@@ -70,7 +71,7 @@ export default function App() {
             <option value="en-IN">English</option>
           </select>
           <button onClick={() => store.setMuted(!store.muted)} className="text-2xl px-1" aria-label={store.muted ? 'Unmute' : 'Mute'}>{store.muted ? '🔇' : '🔊'}</button>
-          <button onClick={() => setDemoOpen(true)} className="bg-ksaffron text-kink font-extrabold rounded-lg px-3 py-1.5">Demo Mode</button>
+          {DEMO_UI && <button onClick={() => setDemoOpen(true)} className="bg-ksaffron text-kink font-extrabold rounded-lg px-3 py-1.5">Demo Mode</button>}
         </div>
         {demo && (
           <div className="bg-ksaffron text-kink text-center text-sm font-bold py-1">
@@ -92,9 +93,11 @@ export default function App() {
         <div hidden={mode !== 'household'}><Household demo={demo} onDemoEnd={() => setDemo(null)} onNeedsUser={setHouseholdWaiting} /></div>
         <div hidden={mode !== 'technician'}><Technician /></div>
         <div hidden={mode !== 'referral'}><Referral /></div>
-        <p className="text-center text-xs opacity-60 mt-8">
+        {DEMO_UI && (
+          <p className="text-center text-xs opacity-60 mt-8">
           <DemoTag label="Demo data" /> Providers, ETAs, calls, referral replies and availability are simulated. Phone numbers are fictional. Everything stays on this device.
         </p>
+        )}
       </main>
 
       <nav className="sticky bottom-0 bg-white border-t-2 border-kink/10 z-30">

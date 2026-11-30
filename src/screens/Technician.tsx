@@ -9,6 +9,7 @@ import { useStore } from '../lib/store'
 import { useVoice } from '../lib/voice'
 import { BigButton, KivoSays, MicButton, PhoneSim, TrustLine, UserSaid, VerificationBadge, YesNo } from '../components/ui'
 import { answerConsent, consentCalls, pendingJobs } from '../lib/requests'
+import { DEMO_UI } from '../lib/demoUI'
 
 type Draft = { name: string; trade: Trade | ''; village: Village | ''; radius: number | null }
 
@@ -242,7 +243,7 @@ export default function Technician() {
 
       {tab === 'profile' && (
         <>
-          <label className="text-sm font-semibold opacity-70">Demo login as:
+          <label className="text-sm font-semibold opacity-70">{DEMO_UI ? 'Demo login as:' : 'Logged in as:'}
             <select value={meId} onChange={(e) => setMeId(e.target.value)} className="ml-2 text-lg border-2 border-kink/15 rounded-lg px-2 py-1 bg-white">
               {store.providers.map((p) => <option key={p.id} value={p.id}>{p.name} – {TRADE_NAME[p.trade]}</option>)}
             </select>
@@ -259,7 +260,7 @@ export default function Technician() {
               )}
               {otp && (
                 <div className="rounded-2xl bg-kcream p-3 space-y-2">
-                  <div className="text-sm">Code sent to {me.phone}. <span className="opacity-70">(Demo code: <b>{otp.code}</b>)</span></div>
+                  <div className="text-sm">Code sent to {me.phone}. <span className="opacity-70">(SMS not connected yet – your code: <b>{otp.code}</b>)</span></div>
                   <input inputMode="numeric" maxLength={4} value={otp.typed} onChange={(e) => setOtp({ ...otp, typed: e.target.value.replace(/\D/g, '') })}
                     className="w-full text-2xl tracking-[0.5em] text-center border-2 border-kink/15 rounded-xl px-3 py-2" placeholder="••••" aria-label="Verification code" />
                   <BigButton className="w-full" disabled={otp.typed.length !== 4} onClick={finishVerify}>Confirm</BigButton>

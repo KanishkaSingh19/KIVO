@@ -3,6 +3,7 @@ import type { Lang, Provider, ReferralRequest, Trade } from '../lib/types'
 import { TRADES } from '../lib/types'
 import { distanceKm, nextDemoPhone, uid } from '../lib/data'
 import { isReferral, openReferrals, recommend } from '../lib/requests'
+import { DEMO_UI } from '../lib/demoUI'
 import { M, TRADE_ICON, TRADE_NAME } from '../lib/i18n'
 import { parseReferral, parseYesNo, type ReferralCandidate } from '../lib/parser'
 import { useStore } from '../lib/store'
@@ -119,7 +120,7 @@ export default function Referral() {
 
   return (
     <div className="w-full flex flex-col gap-4">
-      <label className="text-sm font-semibold opacity-70">Demo login as:
+      <label className="text-sm font-semibold opacity-70">{DEMO_UI ? 'Demo login as:' : 'Logged in as:'}
         <select value={partnerId} onChange={(e) => { setPartnerId(e.target.value); reset() }} className="ml-2 text-lg border-2 border-kink/15 rounded-lg px-2 py-1 bg-white">
           {store.partners.map((p) => <option key={p.id} value={p.id}>{p.name} – {p.village}</option>)}
         </select>
@@ -177,7 +178,7 @@ export default function Referral() {
           <div className="text-sm font-bold opacity-70">🏪 {partner.name} recommended</div>
           <div className="text-2xl font-extrabold">{active.candidateName} · {TRADE_NAME[active.trade]}</div>
           {active.landmark && <div className="text-lg">📍 {active.landmark}</div>}
-          {active.status === 'recommended' && <div className="text-lg">📞 Kivo is calling {active.candidateName} for consent (<b>Mistri</b> tab)… Job {active.jobConsent ? '✅' : '⏳'} · Number {active.shareConsent ? '✅' : '⏳'}</div>}
+          {active.status === 'recommended' && <div className="text-lg">📞 Kivo is calling {active.candidateName} for consent{DEMO_UI && <> (<b>Mistri</b> tab)</>}… Job {active.jobConsent ? '✅' : '⏳'} · Number {active.shareConsent ? '✅' : '⏳'}</div>}
           {active.status === 'joined' && <div className="text-xl font-extrabold text-kgreen">🤝 {active.candidateName} said yes and joined Kivo. The {active.village} household is being connected.</div>}
           {active.status === 'refused' && <div className="text-lg font-semibold">🚫 {M.refused(L, active.candidateName ?? '')}</div>}
           {active.status === 'cancelled' && <div className="text-lg opacity-70">The household closed this request.</div>}

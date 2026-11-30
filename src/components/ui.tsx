@@ -4,6 +4,7 @@ import type { Match } from '../lib/data'
 import { M, TRADE_ICON, TRADE_NAME } from '../lib/i18n'
 import { useVoice, type FinalHandler } from '../lib/voice'
 import { useStore } from '../lib/store'
+import { DEMO_UI } from '../lib/demoUI'
 
 export function MicIcon({ className = 'w-14 h-14' }: { className?: string }) {
   return (
@@ -124,7 +125,9 @@ export function UserSaid({ text, demo }: { text: string; demo?: boolean }) {
   )
 }
 
-export function DemoTag({ label = 'Demo' }: { label?: string }) {
+/** "Demo" labels show only in presenter mode (?demo), except `always` ones like "Not a real number". */
+export function DemoTag({ label = 'Demo', always }: { label?: string; always?: boolean }) {
+  if (!DEMO_UI && !always) return null
   return <span className="inline-block align-middle ml-1 rounded-md bg-kink/80 text-white text-[11px] font-bold uppercase tracking-wide px-1.5 py-0.5">{label}</span>
 }
 
@@ -168,7 +171,7 @@ export function ProviderCard({ m, lang, offline, onBook, onAnother }: { m: Match
         <div className="px-5 py-3 bg-[#fff4d6] border-t border-ksaffron/40 space-y-1">
           <div className="font-bold">📵 No network? A phone call still works:</div>
           {p.phone.includes('(Demo)')
-            ? <div className="text-xl font-extrabold">📞 {p.phone.replace(' (Demo)', '')} <DemoTag label="Not a real number" /></div>
+            ? <div className="text-xl font-extrabold">📞 {p.phone.replace(' (Demo)', '')} <DemoTag label="Not a real number" always /></div>
             : <a href={`tel:${p.phone.replace(/[^\d+]/g, '')}`} className="block text-center rounded-2xl bg-kgreen text-white text-xl font-extrabold py-3">📞 Call {p.name}</a>}
           <div className="text-xs opacity-70">Shown because {p.name} agreed to share their number on Kivo.</div>
         </div>

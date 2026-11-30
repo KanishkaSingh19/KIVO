@@ -3,7 +3,10 @@
 A voice-first way for rural households in Punjab to find a plumber, electrician, pump mechanic or vehicle mechanic,
 by speaking in Punjabi, Hindi, English or a mix of them.
 
-**Live demo:** https://kivo-onestop.vercel.app/ (use Chrome and allow the microphone)
+**Live app:** https://kivo-onestop.vercel.app/ (use Chrome and allow the microphone)
+
+**Presenter mode for judges:** https://kivo-onestop.vercel.app/?demo adds a **Demo Mode** button with scripted
+flows (simulated voice, no mic needed) and labels showing which data is simulated. Open `?demo=off` to hide it again.
 
 ## The idea: what if the technician isn't on Google?
 Most village technicians have no website or online listing. When Kivo finds nobody listed nearby, it asks trusted
@@ -25,7 +28,7 @@ job and to be listed. Only with both yeses does the technician join Kivo, so the
 Covers six villages in Patiala district: Sanaur, Bahadurgarh, Dakala, Ghanaur, Devigarh and Shutrana.
 
 ## Try it
-Tap **Demo Mode** at the top of the app:
+Open the app with `?demo`, then tap **Demo Mode** at the top:
 - **Demo A:** motor problem in Sanaur → Balwinder Singh found → both confirm → booked → rating.
 - **Demo B:** wiring problem in Dakala → no electrician listed → Sharma General Store recommends Raju → Raju consents
   → added to Kivo → booked.
@@ -46,7 +49,7 @@ The tabs share data through the browser's storage, so they must be in the same b
 - A request made offline is saved on the phone and sent by itself when the network returns.
 - The technician card shows their number so the household can still phone them (only for technicians who agreed to share it).
 
-To try it: **Demo Mode → 📵 Simulate no network**, make a request, then tap **Reconnect** in the grey bar.
+To try it (with `?demo`): **Demo Mode → 📵 Simulate no network**, make a request, then tap **Reconnect** in the grey bar.
 
 Add `#debug` to the URL to see each spoken sentence turn into structured intent JSON.
 

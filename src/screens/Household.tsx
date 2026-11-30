@@ -3,6 +3,7 @@ import type { Booking, JobRequest, Lang, Provider, ReferralRequest, Trade, Villa
 import { BOOKING_STATUSES, VILLAGES } from '../lib/types'
 import { busyNearby, distanceKm, etaMinutes, searchProviders, simulateReferral, uid } from '../lib/data'
 import { answerConsent, isJob, isReferral, recommend, toReferral } from '../lib/requests'
+import { DEMO_UI } from '../lib/demoUI'
 import { initialFlow, reducer, type FlowState } from '../lib/householdFlow'
 import { M, TRADE_ICON, TRADE_NAME } from '../lib/i18n'
 import { isSafetyRisk, parseRating, parseRequest, parseYesNo } from '../lib/parser'
@@ -515,7 +516,7 @@ export default function Household({ demo, onDemoEnd, onNeedsUser }: { demo: Demo
               </BigButton>
             ))}
           </div>
-          <InsightBanner />
+          {DEMO_UI && <InsightBanner />}
         </>
       )}
 
@@ -575,7 +576,7 @@ export default function Household({ demo, onDemoEnd, onNeedsUser }: { demo: Demo
       {s.step === 'results' && s.matches[s.matchIdx] && (
         <>
           <ProviderCard m={s.matches[s.matchIdx]} lang={L} offline={!store.online} onBook={() => dispatch({ type: 'BOOK' })} onAnother={() => dispatch({ type: 'FIND_ANOTHER' })} />
-          <div className="text-sm opacity-60">{s.matchIdx + 1} / {s.matches.length} · <DemoTag label="Demo data" /></div>
+          {(s.matches.length > 1 || DEMO_UI) && <div className="text-sm opacity-60">{s.matchIdx + 1} / {s.matches.length} <DemoTag label="Demo data" /></div>}
           {mic()}
         </>
       )}
@@ -589,6 +590,7 @@ export default function Household({ demo, onDemoEnd, onNeedsUser }: { demo: Demo
       {s.step === 'requesting' && provider && !queued && (
         <>
           <Spinner label={M.waitingFor(L, provider.name)} />
+          {DEMO_UI && (
           <PhoneSim title={`${provider.name}'s phone`}>
             <div className="text-lg font-bold">🔔 Nawi job – {TRADE_NAME[provider.trade]}</div>
             <div>📍 {s.village} · {distanceKm(provider.village, s.village as Village)} km</div>
@@ -598,6 +600,7 @@ export default function Household({ demo, onDemoEnd, onNeedsUser }: { demo: Demo
               <BigButton tone="white" onClick={() => answerJob(false)}>Decline</BigButton>
             </div>
           </PhoneSim>
+          )}
         </>
       )}
 
@@ -679,10 +682,10 @@ function CommunityView({ s, lang, request, onTechAnswer, onSimulate, onRetry, on
   const steps = ['Ask locals', 'Recommendation', 'Consent', 'Added to Kivo']
   return (
     <div className="w-full space-y-4">
-      <div className="rounded-2xl bg-kgreen text-white p-4">
+      {DEMO_UI && <div className="rounded-2xl bg-kgreen text-white p-4">
         <div className="font-extrabold text-lg">🔎 What if the technician isn't on Google?</div>
         <div className="text-sm opacity-90">Community discovery: Kivo asks local referral partners.</div>
-      </div>
+      </div>}
       <ol className="grid grid-cols-4 gap-1 text-center text-xs font-bold">
         {steps.map((t, i) => (
           <li key={t} className={`rounded-lg py-2 px-1 ${i < stage ? 'bg-kgreen text-white' : i === stage ? 'bg-ksaffron text-kink' : 'bg-[#e9e6dc] opacity-60'}`}>{i + 1}. {t}</li>
@@ -701,8 +704,14 @@ function CommunityView({ s, lang, request, onTechAnswer, onSimulate, onRetry, on
               </div>
             ))}
           </div>
-          <div className="text-center text-base">👉 A shopkeeper or sarpanch answers on the <b>Referral</b> tab.</div>
-          <button className="w-full text-sm underline opacity-60" onClick={onSimulate}>Simulate a reply (Demo)</button>
+          {DEMO_UI ? (
+            <>
+              <div className="text-center text-base">👉 A shopkeeper or sarpanch answers on the <b>Referral</b> tab.</div>
+              <button className="w-full text-sm underline opacity-60" onClick={onSimulate}>Simulate a reply (Demo)</button>
+            </>
+          ) : (
+            <div className="text-center text-base">{M.askingLocals(lang)}</div>
+          )}
         </>
       )}
 
@@ -714,7 +723,14 @@ function CommunityView({ s, lang, request, onTechAnswer, onSimulate, onRetry, on
         </div>
       )}
 
-      {(c.phase === 'calling' || c.phase === 'q1' || c.phase === 'q2') && c.referral && (
+      {(c.phase === 'calling' || c.phase === 'q1' || c.phase === 'q2') && c.referral && !DEMO_UI && (
+        <div className="bg-white rounded-2xl p-4 border-2 border-kgreen/30 space-y-1 text-lg">
+          <div className="font-bold">📞 {M.callingTech(lang, c.referral.name)}</div>
+          {request && <div className="text-base">Kamm / Job {request.jobConsent ? '✅' : '⏳'} · Number share {request.shareConsent ? '✅' : '⏳'}</div>}
+        </div>
+      )}
+
+      {(c.phase === 'calling' || c.phase === 'q1' || c.phase === 'q2') && c.referral && DEMO_UI && (
         <PhoneSim title={`Kivo → ${c.referral.name}`}>
           <div className={`text-lg font-bold ${c.job ? 'opacity-50' : ''}`}>1. {M.q1(lang)} {c.job && '✅'}</div>
           {c.phase === 'q2' && <div className="text-lg font-bold">2. {M.q2(lang)}</div>}
@@ -762,10 +778,10 @@ function BookedView({ booking, provider, onNext, onReport, onStartOver }: { book
       <div className="bg-white rounded-2xl p-4 border border-kink/10 text-lg space-y-1">
         <div>⏱ ETA ~{booking.etaMin} min <DemoTag /> · {booking.distanceKm} km</div>
         <div>💰 ₹{provider.visitCharge} visit</div>
-        <div>📞 {provider.phone} <DemoTag label="Fictional" /></div>
+        <div>📞 {provider.phone.replace(' (Demo)', '')} <DemoTag label="Not a real number" always /></div>
         <VerificationBadge v={provider.verification} />
       </div>
-      <div className="text-center text-base">👉 {provider.name} updates this from the <b>Mistri</b> tab.</div>
+      {DEMO_UI && <div className="text-center text-base">👉 {provider.name} updates this from the <b>Mistri</b> tab.</div>}
       {booking.issue ? (
         <div className="bg-[#fdecea] rounded-2xl p-3 text-center font-semibold">⚠ Reported: {booking.issue === 'no-show' ? 'did not come' : 'problem with the work'}. Saved on {provider.name}'s record.</div>
       ) : (
@@ -776,7 +792,7 @@ function BookedView({ booking, provider, onNext, onReport, onStartOver }: { book
       )}
       {booking.issue === 'no-show'
         ? <BigButton className="w-full" onClick={onStartOver}>🔄 Hor mistri labho / Find someone else</BigButton>
-        : <button className="w-full text-sm underline opacity-60" onClick={onNext}>⏭ Next status (Demo)</button>}
+        : DEMO_UI && <button className="w-full text-sm underline opacity-60" onClick={onNext}>⏭ Next status (Demo)</button>}
     </div>
   )
 }
