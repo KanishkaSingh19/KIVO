@@ -109,7 +109,7 @@ export default function Technician() {
     store.log(`${me?.name} set job ${b.id} → ${next} (Mistri tab)`)
     void say(M.jobStatusSet(L, next))
   }
-  const NEXT_LABEL: Record<string, string> = { Booked: '🛵 Main chal pya / On my way', 'On the way': '🏠 Pahunch gaya / Arrived', Arrived: '✅ Kamm ho gaya / Done' }
+  const NEXT_LABEL: Record<string, string> = { Booked: '🛵 ਮੈਂ ਚੱਲ ਪਿਆ / On my way', 'On the way': '🏠 ਪਹੁੰਚ ਗਿਆ / Arrived', Arrived: '✅ ਕੰਮ ਹੋ ਗਿਆ / Done' }
 
   /* ------------------------------------------------- phone verification */
   const [otp, setOtp] = useState<{ code: string; typed: string } | null>(null)
@@ -138,7 +138,7 @@ export default function Technician() {
     store.putRequest({ ...r, status: accept ? 'accepted' : 'declined' })
     if (accept) { setMeId(r.providerId); setTab('profile') } // show this technician's profile and jobs
     store.log(`${providerName(r.providerId)} ${accept ? 'ACCEPTED' : 'DECLINED'} the ${r.village} job (Mistri tab)`)
-    void say(accept ? `Theek hai. ${r.village} de ghar nu dass ditta.` : 'Koi gal nahi. Asi hor mistri labh lavange.')
+    void say(M.jobAnswered(L, accept, r.village))
   }
 
   function answerCall(r: ReferralRequest, yes: boolean) {
@@ -183,7 +183,7 @@ export default function Technician() {
       })}
       {jobs.map((r) => (
         <PhoneSim key={r.id} title={`${providerName(r.providerId)}'s phone`}>
-          <div className="text-lg font-bold">🔔 Nawi job – {TRADE_NAME[r.trade]}</div>
+          <div className="text-lg font-bold">🔔 ਨਵਾਂ ਕੰਮ / New job – {TRADE_NAME[r.trade]}</div>
           <div>📍 {r.village} · {r.distanceKm} km · {r.problemSummary}</div>
           <div className="grid grid-cols-2 gap-2">
             <BigButton onClick={() => answerJobRequest(r, true)}>Accept</BigButton>
@@ -199,7 +199,7 @@ export default function Technician() {
     <div className="w-full flex flex-col gap-4">
       {incoming}
       <div className="grid grid-cols-2 gap-2">
-        <BigButton tone={tab === 'profile' ? 'green' : 'white'} onClick={() => setTab('profile')}>👤 Mera profile</BigButton>
+        <BigButton tone={tab === 'profile' ? 'green' : 'white'} onClick={() => setTab('profile')}>👤 ਮੇਰੀ ਪ੍ਰੋਫ਼ਾਈਲ</BigButton>
         <BigButton tone={tab === 'register' ? 'green' : 'white'} onClick={() => { setTab('register'); void say(M.regPrompt(L)) }}>📝 Register</BigButton>
       </div>
 
@@ -211,16 +211,16 @@ export default function Technician() {
           <div className="text-center text-sm opacity-70">e.g. “Mera naam Harpreet, plumber, Ghanaur, 15 kilometer.”</div>
           <MicButton onFinal={onRegVoice} label={awaitingConsent ? 'Haan / Nahi' : M.regPrompt(L)} />
           <div className="bg-white rounded-2xl p-4 border border-kink/10 space-y-3">
-            <Field label="Naam / Name">
+            <Field label="ਨਾਮ / Name">
               <input value={draft.name} onChange={(e) => { setAwaitingConsent(false); setDraft({ ...draft, name: e.target.value }) }}
                 className="w-full text-xl border-2 border-kink/15 rounded-xl px-3 py-2" placeholder="Harpreet" />
             </Field>
-            <Field label="Kamm / Trade">
+            <Field label="ਕੰਮ / Trade">
               <div className="grid grid-cols-2 gap-2">
                 {TRADES.map((t) => <Chip key={t} on={draft.trade === t} onClick={() => update({ ...draft, trade: t })}>{TRADE_ICON[t]} {TRADE_NAME[t]}</Chip>)}
               </div>
             </Field>
-            <Field label="Pind / Village">
+            <Field label="ਪਿੰਡ / Village">
               <div className="grid grid-cols-3 gap-2">
                 {VILLAGES.map((v) => <Chip key={v} on={draft.village === v} onClick={() => update({ ...draft, village: v })}>{v}</Chip>)}
               </div>
@@ -273,12 +273,12 @@ export default function Technician() {
           )}
           <MicButton onFinal={onAvailVoice} label={M.availPrompt(L)} />
           <div className="grid grid-cols-2 gap-3">
-            <BigButton onClick={() => setAvail('Available')}>🟢 Hun free haan</BigButton>
-            <BigButton tone="white" onClick={() => setAvail('Busy')}>⏸ Aaj busy haan</BigButton>
+            <BigButton onClick={() => setAvail('Available')}>🟢 ਹੁਣ ਵਿਹਲਾ ਹਾਂ</BigButton>
+            <BigButton tone="white" onClick={() => setAvail('Busy')}>⏸ ਅੱਜ ਬਿਜ਼ੀ ਹਾਂ</BigButton>
           </div>
           {myJobs.length > 0 && (
             <div className="space-y-2">
-              <div className="font-bold">Mere kamm / My jobs</div>
+              <div className="font-bold">ਮੇਰੇ ਕੰਮ / My jobs</div>
               {myJobs.map((b) => (
                 <div key={b.id} className={`bg-white rounded-xl px-4 py-3 border ${b.status !== 'Done' ? 'border-kgreen border-2' : 'border-kink/10'} space-y-2`}>
                   <div className="flex justify-between gap-2">

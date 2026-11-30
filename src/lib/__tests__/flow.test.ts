@@ -43,6 +43,8 @@ describe('acceptance – flow', () => {
   })
   it('readback text for TEST 1', async () => {
     const { M } = await import('../i18n')
-    expect(M.readback('pa-IN', 'pump_mechanic', 'Sanaur')).toBe('Tuhadi motor kharab hai, Sanaur vich mechanic chahida. Theek hai?')
+    expect(M.readback('pa-IN', 'pump_mechanic', 'Sanaur')).toBe('ਤੁਹਾਡੀ ਮੋਟਰ ਖ਼ਰਾਬ ਹੈ, ਸਨੌਰ ਵਿੱਚ ਮੋਟਰ ਮਕੈਨਿਕ ਚਾਹੀਦਾ ਹੈ। ਠੀਕ ਹੈ?')
+    expect(M.readback('hi-IN', 'pump_mechanic', 'Sanaur')).toBe('आपकी मोटर ख़राब है, सनौर में मोटर मैकेनिक चाहिए। ठीक है?')
+    expect(M.readback('en-IN', 'pump_mechanic', 'Sanaur')).toBe('Your motor is not working. You need a pump mechanic in Sanaur. Is that right?')
   })
 })

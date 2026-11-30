@@ -592,7 +592,7 @@ export default function Household({ demo, onDemoEnd, onNeedsUser }: { demo: Demo
           <Spinner label={M.waitingFor(L, provider.name)} />
           {DEMO_UI && (
           <PhoneSim title={`${provider.name}'s phone`}>
-            <div className="text-lg font-bold">🔔 Nawi job – {TRADE_NAME[provider.trade]}</div>
+            <div className="text-lg font-bold">🔔 ਨਵਾਂ ਕੰਮ / New job – {TRADE_NAME[provider.trade]}</div>
             <div>📍 {s.village} · {distanceKm(provider.village, s.village as Village)} km</div>
             <div className="text-sm opacity-70">👉 {provider.name} answers on the <b>Mistri</b> tab, or answer here:</div>
             <div className="grid grid-cols-2 gap-2">
@@ -726,7 +726,7 @@ function CommunityView({ s, lang, request, onTechAnswer, onSimulate, onRetry, on
       {(c.phase === 'calling' || c.phase === 'q1' || c.phase === 'q2') && c.referral && !DEMO_UI && (
         <div className="bg-white rounded-2xl p-4 border-2 border-kgreen/30 space-y-1 text-lg">
           <div className="font-bold">📞 {M.callingTech(lang, c.referral.name)}</div>
-          {request && <div className="text-base">Kamm / Job {request.jobConsent ? '✅' : '⏳'} · Number share {request.shareConsent ? '✅' : '⏳'}</div>}
+          {request && <div className="text-base">ਕੰਮ / Job {request.jobConsent ? '✅' : '⏳'} · ਨੰਬਰ / Number {request.shareConsent ? '✅' : '⏳'}</div>}
         </div>
       )}
 
@@ -752,7 +752,7 @@ function CommunityView({ s, lang, request, onTechAnswer, onSimulate, onRetry, on
       {(c.phase === 'refused' || c.phase === 'none') && (
         <div className="space-y-3">
           {c.phase === 'refused' && <div className="bg-[#fdecea] rounded-2xl p-4 text-lg font-semibold">🚫 {M.refused(lang, c.referral?.name ?? '')}</div>}
-          <BigButton className="w-full" tone="saffron" onClick={onRetry}>🔁 Hor partner ton puchho / Ask another</BigButton>
+          <BigButton className="w-full" tone="saffron" onClick={onRetry}>🔁 ਹੋਰ ਤੋਂ ਪੁੱਛੋ / Ask another</BigButton>
           <BigButton className="w-full" tone="white" onClick={onStartOver}>🏠 {M.startOver(lang)}</BigButton>
         </div>
       )}
@@ -786,12 +786,12 @@ function BookedView({ booking, provider, onNext, onReport, onStartOver }: { book
         <div className="bg-[#fdecea] rounded-2xl p-3 text-center font-semibold">⚠ Reported: {booking.issue === 'no-show' ? 'did not come' : 'problem with the work'}. Saved on {provider.name}'s record.</div>
       ) : (
         <div className="grid grid-cols-2 gap-2">
-          <BigButton tone="white" className="text-base" onClick={() => onReport('no-show')}>⏰ Nahi aaye / Didn't come</BigButton>
-          <BigButton tone="white" className="text-base" onClick={() => onReport('complaint')}>⚠ Shikayat / Complaint</BigButton>
+          <BigButton tone="white" className="text-base" onClick={() => onReport('no-show')}>⏰ ਨਹੀਂ ਆਏ / Didn't come</BigButton>
+          <BigButton tone="white" className="text-base" onClick={() => onReport('complaint')}>⚠ ਸ਼ਿਕਾਇਤ / Complaint</BigButton>
         </div>
       )}
       {booking.issue === 'no-show'
-        ? <BigButton className="w-full" onClick={onStartOver}>🔄 Hor mistri labho / Find someone else</BigButton>
+        ? <BigButton className="w-full" onClick={onStartOver}>🔄 ਹੋਰ ਮਿਸਤਰੀ ਲੱਭੋ / Find someone else</BigButton>
         : DEMO_UI && <button className="w-full text-sm underline opacity-60" onClick={onNext}>⏭ Next status (Demo)</button>}
     </div>
   )

@@ -68,7 +68,7 @@ export default function Referral() {
 
   function startConsent(full: ReferralCandidate & { quote: string }) {
     const existing = store.providers.find((p) => p.name.toLowerCase() === full.name.toLowerCase() && p.trade === full.trade && p.village === full.village)
-    if (existing) { store.log(`${full.name} is already on Kivo — no duplicate created`); return void say(`${full.name} pehlan hi Kivo te hai. Dhanvaad!`) }
+    if (existing) { store.log(`${full.name} is already on Kivo — no duplicate created`); return void say(M.alreadyListed(L, full.name)) }
     setCand(full)
     store.setDebug({ referralSource: { partnerId: partner.id, partnerName: partner.name, partnerVillage: partner.village, note: full.quote } })
     store.log(`${partner.name} recommended ${full.name} (${full.trade}) — NOT added yet; starting consent call (Demo)`)
@@ -163,9 +163,9 @@ export default function Referral() {
           <MicButton onFinal={onPartnerVoice} label="e.g. “Raju electrician, bus stand de kol.”" />
           <div className="bg-white rounded-2xl p-3 border border-kink/10 space-y-2">
             <div className="text-sm font-bold opacity-70">Or type it</div>
-            <input value={typedName} onChange={(e) => setTypedName(e.target.value)} placeholder="Naam / Name (Raju)"
+            <input value={typedName} onChange={(e) => setTypedName(e.target.value)} placeholder="ਨਾਮ / Name (Raju)"
               className="w-full text-lg border-2 border-kink/15 rounded-xl px-3 py-2" />
-            <input value={typedPlace} onChange={(e) => setTypedPlace(e.target.value)} placeholder="Kithe / Where (bus stand de kol)"
+            <input value={typedPlace} onChange={(e) => setTypedPlace(e.target.value)} placeholder="ਕਿੱਥੇ / Where (bus stand de kol)"
               className="w-full text-lg border-2 border-kink/15 rounded-xl px-3 py-2" />
             <BigButton className="w-full" disabled={!typedName.trim()} onClick={onTyped}>Send recommendation</BigButton>
           </div>
@@ -183,7 +183,7 @@ export default function Referral() {
           {active.status === 'refused' && <div className="text-lg font-semibold">🚫 {M.refused(L, active.candidateName ?? '')}</div>}
           {active.status === 'cancelled' && <div className="text-lg opacity-70">The household closed this request.</div>}
           <div className="text-sm">🔒 Not added and no number shown until {active.candidateName} says yes to both questions.</div>
-          {active.status !== 'recommended' && <BigButton className="w-full" onClick={reset}>➕ Hor recommend karo</BigButton>}
+          {active.status !== 'recommended' && <BigButton className="w-full" onClick={reset}>➕ ਹੋਰ ਦੱਸੋ / Recommend another</BigButton>}
         </div>
       )}
 
@@ -216,11 +216,11 @@ export default function Referral() {
         </div>
       )}
       {phase === 'refused' && <div className="bg-[#fdecea] rounded-2xl p-4 text-lg font-semibold">🚫 {M.refused(L, cand?.name ?? '')}</div>}
-      {(phase === 'added' || phase === 'refused') && <BigButton onClick={reset}>➕ Hor recommend karo</BigButton>}
+      {(phase === 'added' || phase === 'refused') && <BigButton onClick={reset}>➕ ਹੋਰ ਦੱਸੋ / Recommend another</BigButton>}
 
       {myReferrals.length > 0 && (
         <div className="space-y-2">
-          <div className="font-bold">Tuhadiyan referrals / Your referrals</div>
+          <div className="font-bold">ਤੁਹਾਡੀਆਂ ਸਿਫ਼ਾਰਸ਼ਾਂ / Your referrals</div>
           {myReferrals.map((p) => (
             <div key={p.id} className="bg-white rounded-xl px-4 py-2 border border-kink/10 flex justify-between items-center">
               <span>{TRADE_ICON[p.trade]} {p.name} · {p.village}</span><VerificationBadge v={p.verification} />

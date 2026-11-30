@@ -84,8 +84,8 @@ export async function micPermission(): Promise<'granted' | 'denied' | 'prompt' |
 }
 
 /* ------------------------------------------------------------------------
- * Text-to-speech (speechSynthesis). Prompts are romanized, so an Indian-English
- * voice usually pronounces them best; native-script text uses a pa/hi voice.
+ * Text-to-speech (speechSynthesis). Punjabi replies are in Gurmukhi, Hindi in Devanagari, read by a
+ * Punjabi or Hindi voice (never an English one). See pickVoice.
  * --------------------------------------------------------------------- */
 
 let muted = false
@@ -93,15 +93,60 @@ export const setMuted = (m: boolean) => { muted = m; if (m) window.speechSynthes
 export const isMuted = () => muted
 export const ttsSupported = () => typeof window !== 'undefined' && 'speechSynthesis' in window
 
-function pickVoice(text: string, lang: Lang): SpeechSynthesisVoice | undefined {
-  const voices = window.speechSynthesis.getVoices()
-  const native = /[਀-੿]/.test(text) ? 'pa' : /[ऀ-ॿ]/.test(text) ? 'hi' : null
-  const order = native ? [`${native}-IN`, 'hi-IN', 'en-IN'] : lang === 'en-IN' ? ['en-IN', 'en-GB', 'en-US'] : ['en-IN', 'hi-IN', 'en-GB']
-  for (const l of order) {
-    const v = voices.find((x) => x.lang.replace('_', '-').toLowerCase() === l.toLowerCase())
-    if (v) return v
+/**
+ * Gurmukhi → Devanagari. The two scripts share the same Unicode layout (offset 0x100), so a Hindi
+ * voice can read Punjabi text with Indian pronunciation when the device has no Punjabi voice
+ * (most laptops). Tippi/addak/bindi are mapped by hand.
+ */
+export function gurmukhiToDevanagari(text: string): string {
+  let out = ''
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i]
+    const c = ch.charCodeAt(0)
+    if (c === 0x0a70 || c === 0x0a02) { out += 'ं'; continue } // tippi, bindi → anusvara
+    if (c === 0x0a71) { // addak: doubles the next consonant
+      const next = text.charCodeAt(i + 1)
+      if (next >= 0x0a15 && next <= 0x0a39) out += String.fromCharCode(next - 0x100) + '्'
+      continue
+    }
+    if (c === 0x0a75) continue // yakash
+    if (c >= 0x0a00 && c <= 0x0a6f) { out += String.fromCharCode(c - 0x100); continue }
+    out += ch
   }
-  return voices.find((v) => v.lang.startsWith('en'))
+  return out
+}
+
+const norm = (l: string) => l.replace('_', '-').toLowerCase()
+/** Best installed voice for a language ("pa-IN", or just "pa"). Natural/Google voices first: they sound far less robotic. */
+const findVoice = (code: string): SpeechSynthesisVoice | undefined => {
+  const voices = window.speechSynthesis.getVoices()
+  const want = code.toLowerCase()
+  const list = voices.filter((v) => (want.includes('-') ? norm(v.lang) === want : norm(v.lang).split('-')[0] === want))
+  return list.find((v) => /google|natural|neural|premium|enhanced/i.test(v.name)) ?? list[0]
+}
+
+/** Pick the voice and the text it should read: Punjabi voice for Gurmukhi, else Hindi voice (Gurmukhi converted), English voice for English. */
+function pickVoice(text: string, lang: Lang): { voice?: SpeechSynthesisVoice; text: string; lang: string } {
+  const isPa = /[਀-੿]/.test(text)
+  const isHi = /[ऀ-ॿ]/.test(text)
+  if (isPa) {
+    const pa = findVoice('pa-IN') ?? findVoice('pa')
+    if (pa) return { voice: pa, text, lang: pa.lang }
+    const hi = findVoice('hi-IN') ?? findVoice('hi')
+    return { voice: hi, text: gurmukhiToDevanagari(text), lang: hi?.lang ?? 'hi-IN' }
+  }
+  if (isHi || lang === 'hi-IN') {
+    const hi = findVoice('hi-IN') ?? findVoice('hi')
+    return { voice: hi, text, lang: hi?.lang ?? 'hi-IN' }
+  }
+  const en = findVoice('en-IN') ?? findVoice('en-GB') ?? findVoice('en-US') ?? findVoice('en')
+  return { voice: en, text, lang: en?.lang ?? 'en-IN' }
+}
+
+// Chrome loads voices late; ask once early so the first sentence already gets the right voice.
+if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+  window.speechSynthesis.getVoices()
+  window.speechSynthesis.addEventListener?.('voiceschanged', () => window.speechSynthesis.getVoices())
 }
 
 export function speak(text: string, lang: Lang): Promise<void> {
@@ -109,10 +154,11 @@ export function speak(text: string, lang: Lang): Promise<void> {
     if (muted || !ttsSupported() || !text) return resolve()
     const synth = window.speechSynthesis
     synth.cancel()
-    const u = new SpeechSynthesisUtterance(text)
-    const v = pickVoice(text, lang)
-    if (v) { u.voice = v; u.lang = v.lang } else u.lang = lang
-    u.rate = 0.92
+    const pick = pickVoice(text, lang)
+    const u = new SpeechSynthesisUtterance(pick.text)
+    if (pick.voice) u.voice = pick.voice
+    u.lang = pick.lang
+    u.rate = 0.9
     let done = false
     const finish = () => { if (!done) { done = true; resolve() } }
     u.onend = finish
