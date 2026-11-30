@@ -21,11 +21,11 @@ export const VILLAGE_ALIASES: Record<Village, string[]> = {
 export const TRADE_KEYWORDS: Record<Trade, [string, number][]> = {
   pump_mechanic: [
     ['motor', 3], ['pump', 3], ['tubewell', 3], ['borewell', 3], ['submersible', 3], ['monoblock', 3],
-    ['starter', 2], ['ਮੋਟਰ', 3], ['ਪੰਪ', 3], ['ਟਿਊਬਵੈੱਲ', 3], ['मोटर', 3], ['पंप', 3], ['ट्यूबवेल', 3],
+    ['starter', 2], ['bore', 3], ['boring', 2], ['samarsibal', 3], ['samarsible', 3], ['capacitor', 2], ['winding', 3], ['ਬੋਰ', 3], ['ਮੋਟਰ', 3], ['ਪੰਪ', 3], ['ਟਿਊਬਵੈੱਲ', 3], ['मोटर', 3], ['पंप', 3], ['ट्यूबवेल', 3],
   ],
   plumber: [
     ['plumber', 4], ['nal', 2], ['nalka', 2], ['tap', 2], ['tonti', 2], ['toonti', 2], ['pipe', 2],
-    ['leak', 2], ['leakage', 2], ['tanki', 2], ['toilet', 2], ['latrine', 2], ['flush', 2],
+    ['leak', 2], ['leakage', 2], ['tanki', 2], ['toilet', 2], ['latrine', 2], ['flush', 2], ['tooti', 2], ['tuti', 2], ['sewer', 3], ['seevar', 3], ['naali', 2], ['nali', 2], ['drain', 2], ['geyser', 2], ['washbasin', 2], ['tapak', 2], ['tapakda', 2],
     ['paani', 1], ['pani', 1], ['water', 1],
     ['ਪਲੰਬਰ', 4], ['ਨਲਕਾ', 2], ['ਟੂਟੀ', 2], ['ਪਾਈਪ', 2], ['ਪਾਣੀ', 1], ['ਟੈਂਕੀ', 2],
     ['प्लंबर', 4], ['नल', 2], ['टोंटी', 2], ['पाइप', 2], ['पानी', 1], ['टंकी', 2],
