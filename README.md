@@ -78,7 +78,8 @@ recognition and works normally. The Wispr status ("not configured") is shown in 
 
 ## What's simulated
 Technicians, distances, arrival times, technician replies, referral responses and booking status updates are demo
-data, labelled "Demo" in the app. Phone numbers are fictional. All data stays in the browser (localStorage).
+data. Every screen says so in a line at the bottom; with `?demo`, each simulated item is also labelled "Demo".
+Phone numbers are fictional. All data stays in the browser (localStorage).
 
 ## Tech
 React, TypeScript, Tailwind CSS and Vite. Main code:

@@ -93,10 +93,15 @@ export default function App() {
         <div hidden={mode !== 'household'}><Household demo={demo} onDemoEnd={() => setDemo(null)} onNeedsUser={setHouseholdWaiting} /></div>
         <div hidden={mode !== 'technician'}><Technician /></div>
         <div hidden={mode !== 'referral'}><Referral /></div>
-        {DEMO_UI && (
+        {DEMO_UI ? (
           <p className="text-center text-xs opacity-60 mt-8">
-          <DemoTag label="Demo data" /> Providers, ETAs, calls, referral replies and availability are simulated. Phone numbers are fictional. Everything stays on this device.
-        </p>
+            <DemoTag label="Demo data" /> Providers, ETAs, calls, referral replies and availability are simulated. Phone numbers are fictional. Everything stays on this device.
+          </p>
+        ) : (
+          /* Always visible in clean mode: the seeded technicians must never pass as real. */
+          <p className="text-center text-xs opacity-60 mt-8">
+            Prototype – technicians, numbers and arrival times are demo data.
+          </p>
         )}
       </main>
 
